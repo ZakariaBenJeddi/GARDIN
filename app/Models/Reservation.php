@@ -18,7 +18,7 @@ class Reservation extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'match_id', 'stand_id', 'sector', 'block', 'row_no', 'col_no', 'vip', 'code', 'created_at', 'price',
+        'match_id', 'user_id', 'stand_id', 'sector', 'block', 'row_no', 'col_no', 'vip', 'code', 'created_at', 'price',
     ];
 
     /* Match auquel ce billet appartient. */
@@ -27,12 +27,19 @@ class Reservation extends Model
         return $this->belongsTo(SportMatch::class, 'match_id', 'id');
     }
 
+    /* Client propriétaire du billet. */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     /* Forme JSON attendue par app.js. vip redevient un booléen. */
     public function toFrontend(): array
     {
         return [
             'id' => (int) $this->id,
             'matchId' => $this->match_id,
+            'userId' => $this->user_id === null ? null : (int) $this->user_id,
             'standId' => $this->stand_id,
             'sector' => $this->sector,
             'block' => $this->block,

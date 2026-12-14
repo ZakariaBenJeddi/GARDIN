@@ -12,10 +12,23 @@ use Illuminate\Http\Request;
 /* Billets : liste globale, liste d'un match, et vente d'une place. */
 class ReservationController extends Controller
 {
-    /* GET /api/reservations — tous les billets, du plus récent au plus ancien. */
+    /* GET /api/reservations — tous les billets (admin), du plus récent au plus ancien. */
     public function index(): JsonResponse
     {
         $rows = Reservation::query()->orderByDesc('id')->get()->map->toFrontend()->values();
+
+        return response()->json($rows);
+    }
+
+    /* GET /api/my/reservations — billets du client connecté. */
+    public function mine(Request $request): JsonResponse
+    {
+        $rows = Reservation::query()
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('id')
+            ->get()
+            ->map->toFrontend()
+            ->values();
 
         return response()->json($rows);
     }
@@ -57,6 +70,7 @@ class ReservationController extends Controller
         /* Le prix est copié ici : un changement de tarif plus tard ne réécrit pas ce billet. */
         $saved = Reservation::query()->create([
             'match_id' => $match,
+            'user_id' => $request->user()->id,
             'stand_id' => $standId,
             'sector' => $sector,
             'block' => $block,

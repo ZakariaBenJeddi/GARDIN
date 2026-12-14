@@ -90,8 +90,13 @@ const VENUES = {
 let matches = SEED_MATCHES.slice();
 
 /* État de l'écran : sport, match, tribune, secteur, siège, et les prix chargés. */
+const TOKEN_KEY = "gradin_client_token";
+
 const state = {
-  screen: "sport",
+  screen: "auth",
+  authMode: "login",
+  user: null,
+  token: localStorage.getItem(TOKEN_KEY) || "",
   sport: "football",
   match: null,
   stand: null,
@@ -100,10 +105,9 @@ const state = {
   vip: false,
   booked: [],
   code: "",
+  ticketId: null,
   notice: "",
-  draftId: "",
-  boardFocus: "all",
-  ledger: null,
+  myTickets: [],
   prices: {
     football: { ...DEFAULT_PRICE },
     basket: { ...DEFAULT_PRICE },
@@ -227,15 +231,25 @@ function matchById(id) {
   return matches.find((m) => m.id === id);
 }
 
-/* Appel JSON vers l'API PHP. Lève une erreur si le statut n'est pas 2xx. */
+/* Appel JSON vers l'API. Envoie le Bearer token client s'il existe. */
 async function api(path, options = {}) {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  const res = await fetch(path, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Le serveur n'a pas répondu.");
   return data;
+}
+
+/* Mémorise la session client dans le navigateur. */
+function setSession(token, user) {
+  state.token = token || "";
+  state.user = user || null;
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
 }
 
 /* Charge le catalogue des prix. En cas d'échec, les tarifs par défaut restent affichés. */
@@ -460,6 +474,39 @@ function previewVenue(id) {
   caption.classList.add("in");
 }
 
+/* Écran connexion / inscription client. */
+function renderAuth() {
+  const login = state.authMode === "login";
+  return `
+    <section class="screen intro auth-screen">
+      <div class="park preview">
+        <div class="world">
+          <img class="is-on" src="assets/stadium.jpg" alt="Stade" draggable="false" />
+        </div>
+        <p class="venue-name in">Espace client</p>
+      </div>
+      <div class="sheet">
+        <p class="eyebrow">Gradin</p>
+        <h1>${login ? "Connexion" : "Créer un compte"}</h1>
+        <p class="lede">${login
+          ? "Connectez-vous pour réserver votre place et télécharger votre billet PDF."
+          : "E-mail unique et mot de passe d’au moins 8 caractères."}</p>
+        ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
+        <form class="match-form auth-form" onsubmit="return false">
+          ${login ? "" : `<label>Nom<input id="a-name" autocomplete="name" placeholder="Votre nom" /></label>`}
+          <label>E-mail<input id="a-email" type="email" autocomplete="email" placeholder="vous@exemple.ma" /></label>
+          <label>Mot de passe<input id="a-password" type="password" autocomplete="${login ? "current-password" : "new-password"}" placeholder="8 caractères minimum" /></label>
+          <div class="done-actions">
+            <button class="solid" data-act="${login ? "login" : "register"}" type="button">${login ? "Se connecter" : "S'inscrire"}</button>
+            <button class="ghost" data-act="toggle-auth" type="button">${login ? "Créer un compte" : "J'ai déjà un compte"}</button>
+          </div>
+        </form>
+        <p class="auth-aside"><a class="text-link" href="/admin">Espace administrateur</a></p>
+      </div>
+    </section>
+  `;
+}
+
 /* Écran d'accueil : choix du sport, photo du lieu à droite. */
 function renderSport() {
   return `
@@ -473,6 +520,11 @@ function renderSport() {
         <p class="venue-name in">Football</p>
       </div>
       <div class="sheet">
+        <div class="sheet-links user-bar">
+          <span class="user-chip">${esc(state.user?.name || "Client")}</span>
+          <button class="text-link" data-act="my-tickets">Mes billets</button>
+          <button class="text-link" data-act="logout">Déconnexion</button>
+        </div>
         <p class="eyebrow">Gradin</p>
         <h1>Choisissez le sport.</h1>
         <p class="lede">Le stade s’ouvre vu du ciel. Vous survolez une tribune, vous descendez, et vous voyez la pelouse avant de réserver.</p>
@@ -499,9 +551,9 @@ function renderMatches() {
         <p class="eyebrow">${sportCopy().eyebrow}</p>
         <h1>Quel match ?</h1>
         <p class="lede">${sportCopy().lede}</p>
-        <div class="sheet-links">
-          <button class="text-link" data-act="board">Tableau de bord</button>
-          <button class="text-link" data-act="admin">Gérer les matchs</button>
+        <div class="sheet-links user-bar">
+          <button class="text-link" data-act="my-tickets">Mes billets</button>
+          <button class="text-link" data-act="logout">Déconnexion</button>
         </div>
         <div class="matches">
           ${visibleMatches().map((match) => `
@@ -977,7 +1029,7 @@ function renderView() {
   `;
 }
 
-/* Écran final : billet et code à présenter à la porte. */
+/* Écran final : billet, code et téléchargement PDF. */
 function renderDone() {
   const match = matchById(state.match);
   return `
@@ -989,8 +1041,42 @@ function renderDone() {
         ${ticketMarkup()}
         <div class="code">CODE ${esc(state.code)}</div>
         <div class="done-actions">
-          <button class="solid" data-act="again">Réserver une autre place</button>
+          ${state.ticketId ? `<button class="solid" data-act="download-pdf" data-id="${state.ticketId}">Télécharger PDF</button>` : ""}
+          <button class="ghost" data-act="again">Réserver une autre place</button>
           <button class="ghost" data-act="matches">Changer de match</button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+/* Liste des billets du client connecté. */
+function renderMyTickets() {
+  const rows = state.myTickets || [];
+  return `
+    <section class="screen admin my-tickets">
+      ${topbar("Mes billets", true)}
+      <div class="admin-wrap">
+        <p class="eyebrow">Espace client</p>
+        <h1>Vos réservations</h1>
+        ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
+        <div class="admin-list">
+          ${rows.length === 0 ? `<p class="lede">Aucun billet pour le moment.</p>` : rows.map((row) => {
+            const match = matchById(row.matchId);
+            const title = match ? `${match.home} — ${match.away}` : row.matchId;
+            return `
+              <article class="admin-row">
+                <div>
+                  <span class="tag">${esc(row.code)}</span>
+                  <strong>${esc(title)}</strong>
+                  <em>${esc(row.standId)} · Secteur ${esc(row.sector)} · Bloc ${esc(row.block)} · Rang ${esc(row.row)} · Siège ${esc(row.col)}${row.vip ? " · VIP" : ""} · ${row.price ?? "—"} DH</em>
+                </div>
+                <div>
+                  <button class="solid" data-act="download-pdf" data-id="${row.id}">PDF</button>
+                </div>
+              </article>
+            `;
+          }).join("")}
         </div>
       </div>
     </section>
@@ -1000,14 +1086,14 @@ function renderDone() {
 /* Affiche l'écran demandé par state.screen. Lance le zoom si on est en descente. */
 function render() {
   const view = {
+    auth: renderAuth,
     sport: renderSport,
     matches: renderMatches,
     stadium: renderStadium,
     flying: renderStadium,
     sectors: renderSectors,
     seats: renderSeats,
-    admin: renderAdmin,
-    board: renderBoard,
+    tickets: renderMyTickets,
     view: renderView,
     done: renderDone,
   }[state.screen];
@@ -1061,6 +1147,33 @@ app.addEventListener("click", (event) => {
   const target = event.target.closest("[data-act]");
   if (!target || target.disabled) return;
   const act = target.dataset.act;
+
+  if (act === "toggle-auth") {
+    state.authMode = state.authMode === "login" ? "register" : "login";
+    state.notice = "";
+    render();
+    return;
+  }
+  if (act === "login") {
+    clientLogin();
+    return;
+  }
+  if (act === "register") {
+    clientRegister();
+    return;
+  }
+  if (act === "logout") {
+    clientLogout();
+    return;
+  }
+  if (act === "my-tickets") {
+    openMyTickets();
+    return;
+  }
+  if (act === "download-pdf") {
+    downloadTicketPdf(Number(target.dataset.id));
+    return;
+  }
 
     /* Accueil → liste des matchs de ce sport. */
     if (act === "sport" && (target.dataset.id === "football" || target.dataset.id === "basket" || target.dataset.id === "tennis" || target.dataset.id === "ufc")) {
@@ -1141,57 +1254,10 @@ app.addEventListener("click", (event) => {
     if (act === "confirm") {
     confirmSeat();
   }
-    /* Ouvre la gestion des matchs et des prix. */
-    if (act === "admin") {
-    state.screen = "admin";
-    state.draftId = "";
-    state.notice = "";
-    loadMatches().then(render);
-  }
-    /* Ouvre le tableau de bord et charge les ventes. */
-    if (act === "board") {
-    state.screen = "board";
-    state.notice = "";
-    render();
-    openBoard();
-  }
-    /* Filtre le tableau de bord sur un match, ou sur tous. */
-    if (act === "board-focus") {
-    state.boardFocus = target.dataset.id;
-    render();
-  }
-    /* Relit les billets pour recalculer les chiffres. */
-    if (act === "board-refresh") {
-    openBoard();
-  }
-    /* Vide le formulaire pour créer un autre match. */
-    if (act === "new-match") {
-    state.draftId = "";
-    state.notice = "";
-    render();
-  }
-    /* Remplit le formulaire avec le match choisi. */
-    if (act === "edit-match") {
-    state.draftId = target.dataset.id;
-    state.notice = "";
-    render();
-  }
-    /* Enregistre le formulaire match. */
-    if (act === "save-match") {
-    saveMatch();
-  }
-    /* Enregistre les prix du sport affiché. */
-    if (act === "save-prices") {
-    savePrices();
-  }
-    /* Demande la suppression du match. */
-    if (act === "delete-match") {
-    deleteMatch(target.dataset.id);
-  }
     /* Recule d'un écran dans le parcours. */
     if (act === "back") {
     clearTimeout(flyTimer);
-    const order = { matches: "sport", stadium: "matches", flying: "stadium", sectors: "stadium", seats: "sectors", view: "seats", done: "stadium", admin: "matches", board: "matches" };
+    const order = { matches: "sport", stadium: "matches", flying: "stadium", sectors: "stadium", seats: "sectors", view: "seats", done: "stadium", tickets: "sport" };
     if (state.screen === "seats") state.seat = null;
     if (state.screen === "sectors") state.sector = null;
     state.screen = order[state.screen] || "sport";
@@ -1287,67 +1353,96 @@ app.addEventListener("pointerout", (event) => {
   }
 });
 
-/* Lit le formulaire admin (compétition, équipes, date, stade, sport). */
-function readDraft() {
-  return {
-    id: document.getElementById("m-id").value,
-    tag: document.getElementById("m-tag").value.trim(),
-    home: document.getElementById("m-home").value.trim(),
-    away: document.getElementById("m-away").value.trim(),
-    when: document.getElementById("m-when").value.trim(),
-    place: document.getElementById("m-place").value.trim(),
-    sport: state.sport || "football",
-  };
-}
-
-/* Envoie les cinq prix du sport ouvert. PUT /api/prices. */
-async function savePrices() {
-  const sport = state.sport || "football";
-  const prices = {};
-  for (const id of ["nord", "est", "sud", "ouest", "vip"]) {
-    prices[id] = Number(document.getElementById(`p-${id}`).value);
-  }
+/* Connexion client. */
+async function clientLogin() {
+  const email = document.getElementById("a-email")?.value.trim() || "";
+  const password = document.getElementById("a-password")?.value || "";
   try {
-    state.prices = await api("/api/prices", { method: "PUT", body: JSON.stringify({ sport, prices }) });
-    state.notice = "Prix enregistrés pour ce sport.";
+    const data = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    setSession(data.token, data.user);
+    state.notice = "";
+    state.screen = "sport";
+    await Promise.all([loadMatches(), loadPrices()]);
+    render();
   } catch (error) {
     state.notice = error.message;
+    render();
+  }
+}
+
+/* Inscription client. */
+async function clientRegister() {
+  const name = document.getElementById("a-name")?.value.trim() || "";
+  const email = document.getElementById("a-email")?.value.trim() || "";
+  const password = document.getElementById("a-password")?.value || "";
+  try {
+    const data = await api("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ name, email, password }),
+    });
+    setSession(data.token, data.user);
+    state.notice = "";
+    state.screen = "sport";
+    await Promise.all([loadMatches(), loadPrices()]);
+    render();
+  } catch (error) {
+    state.notice = error.message;
+    render();
+  }
+}
+
+/* Déconnexion client. */
+async function clientLogout() {
+  try {
+    if (state.token) await api("/api/auth/logout", { method: "POST", body: "{}" });
+  } catch (error) {
+    /* On efface quand même la session locale. */
+  }
+  setSession("", null);
+  state.screen = "auth";
+  state.authMode = "login";
+  state.notice = "";
+  render();
+}
+
+/* Charge et affiche les billets du client. */
+async function openMyTickets() {
+  state.screen = "tickets";
+  state.notice = "";
+  render();
+  try {
+    state.myTickets = await api("/api/my/reservations");
+  } catch (error) {
+    state.notice = error.message;
+    state.myTickets = [];
   }
   render();
 }
 
-/* Crée le match, ou le met à jour s'il a déjà un id. */
-async function saveMatch() {
-  const draft = readDraft();
+/* Télécharge le PDF du billet avec le jeton client. */
+async function downloadTicketPdf(id) {
+  if (!id) return;
   try {
-    if (draft.id) {
-      await api(`/api/matches/${encodeURIComponent(draft.id)}`, { method: "PUT", body: JSON.stringify(draft) });
-    } else {
-      await api("/api/matches", { method: "POST", body: JSON.stringify(draft) });
+    const res = await fetch(`/api/tickets/${id}/pdf`, {
+      headers: { Authorization: `Bearer ${state.token}` },
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || "Téléchargement impossible.");
     }
-    state.draftId = "";
-    state.notice = "Match enregistré dans la base.";
-    await loadMatches();
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `GRADIN-${id}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   } catch (error) {
     state.notice = error.message;
+    render();
   }
-  render();
-}
-
-/* Supprime le match après confirmation. Les billets liés partent avec, côté base. */
-async function deleteMatch(id) {
-  const match = matchById(id);
-  const label = match ? `${match.home} — ${match.away}` : "ce match";
-  if (!window.confirm(`Supprimer ${label} ? Les billets liés seront aussi effacés.`)) return;
-  try {
-    await api(`/api/matches/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (state.draftId === id) state.draftId = "";
-    state.notice = "Match supprimé.";
-    await loadMatches();
-  } catch (error) {
-    state.notice = error.message;
-  }
-  render();
 }
 
 /* Enregistre le billet. En cas de place déjà prise, revient au plan des sièges. */
@@ -1368,6 +1463,7 @@ async function confirmSeat() {
     });
     if (!state.booked.includes(key)) state.booked.push(key);
     state.code = saved.code;
+    state.ticketId = saved.id;
     state.notice = "";
     state.screen = "done";
     render();
@@ -1385,5 +1481,25 @@ async function confirmSeat() {
   }
 }
 
-/* Démarrage : matchs et prix, puis premier écran. */
-Promise.all([loadMatches(), loadPrices()]).then(render);
+/* Restaure la session ou affiche l'écran de connexion. */
+async function boot() {
+  if (!state.token) {
+    state.screen = "auth";
+    render();
+    return;
+  }
+  try {
+    const data = await api("/api/auth/me");
+    state.user = data.user;
+    state.screen = "sport";
+    await Promise.all([loadMatches(), loadPrices()]);
+    render();
+  } catch (error) {
+    setSession("", null);
+    state.screen = "auth";
+    state.notice = "";
+    render();
+  }
+}
+
+boot();

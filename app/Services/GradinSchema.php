@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Admin;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -11,13 +12,55 @@ use Illuminate\Support\Facades\DB;
  */
 class GradinSchema
 {
+    private static bool $ready = false;
+
+    /* Remet le drapeau (tests) pour forcer une nouvelle préparation. */
+    public static function resetReadyFlag(): void
+    {
+        self::$ready = false;
+    }
+
     /* Crée ce qui manque. Une seconde fois dans le même processus ne refait rien. */
     public static function ensure(): void
     {
-        static $ready = false;
-        if ($ready) {
+        if (self::$ready) {
             return;
         }
+
+        /* Clients : e-mail unique, jeton API pour le SPA. */
+        DB::unprepared(
+            'CREATE TABLE IF NOT EXISTS users (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                name VARCHAR(120) NOT NULL,
+                email VARCHAR(190) NOT NULL,
+                email_verified_at TIMESTAMP NULL DEFAULT NULL,
+                password VARCHAR(255) NOT NULL,
+                api_token VARCHAR(64) NULL DEFAULT NULL,
+                remember_token VARCHAR(100) NULL DEFAULT NULL,
+                created_at TIMESTAMP NULL DEFAULT NULL,
+                updated_at TIMESTAMP NULL DEFAULT NULL,
+                PRIMARY KEY (id),
+                UNIQUE KEY users_email_unique (email),
+                UNIQUE KEY users_api_token_unique (api_token)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        /* Administrateurs : espace gestion séparé. */
+        DB::unprepared(
+            'CREATE TABLE IF NOT EXISTS admins (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                name VARCHAR(120) NOT NULL,
+                email VARCHAR(190) NOT NULL,
+                password VARCHAR(255) NOT NULL,
+                api_token VARCHAR(64) NULL DEFAULT NULL,
+                remember_token VARCHAR(100) NULL DEFAULT NULL,
+                created_at TIMESTAMP NULL DEFAULT NULL,
+                updated_at TIMESTAMP NULL DEFAULT NULL,
+                PRIMARY KEY (id),
+                UNIQUE KEY admins_email_unique (email),
+                UNIQUE KEY admins_api_token_unique (api_token)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
 
         /* Matchs. seq garde l'ordre, id est la clé publique. */
         DB::unprepared(
@@ -133,6 +176,20 @@ class GradinSchema
             DB::unprepared('ALTER TABLE reservations ADD COLUMN price INT UNSIGNED NULL');
         }
 
-        $ready = true;
+        /* Lien du billet au client connecté. */
+        if (DB::select("SHOW COLUMNS FROM reservations LIKE 'user_id'") === []) {
+            DB::unprepared('ALTER TABLE reservations ADD COLUMN user_id BIGINT UNSIGNED NULL, ADD KEY reservations_user_id_index (user_id)');
+        }
+
+        /* Admin de démonstration si la table est vide. */
+        if ((int) DB::table('admins')->count() === 0) {
+            Admin::query()->create([
+                'name' => 'Administrateur GRADIN',
+                'email' => 'admin@gradin.ma',
+                'password' => 'Admin1234',
+            ]);
+        }
+
+        self::$ready = true;
     }
 }
