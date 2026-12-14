@@ -4,23 +4,21 @@ namespace Database\Factories;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
-/* Compte de test Laravel. GRADIN ne l'appelle pas : le site n'a pas de login. */
+/* Fabrique un compte client de test (e-mail unique, mot de passe « password »). */
 class UserFactory extends Factory
 {
-    /* Mot de passe réutilisé pour ne pas le hasher à chaque utilisateur. */
-    protected static ?string $password;
+    protected $model = User::class;
 
-    /* Nom, e-mail unique, e-mail déjà vérifié, mot de passe « password ». */
+    /* Le cast hashed du modèle chiffre le mot de passe en clair. */
     public function definition(): array
     {
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            'password' => 'password',
             'remember_token' => Str::random(10),
         ];
     }
@@ -28,7 +26,7 @@ class UserFactory extends Factory
     /* Variante : l'e-mail n'est pas encore vérifié. */
     public function unverified(): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state(fn () => [
             'email_verified_at' => null,
         ]);
     }
