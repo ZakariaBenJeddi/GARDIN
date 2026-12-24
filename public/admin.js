@@ -185,27 +185,30 @@ function renderAuth() {
 
 function renderHome() {
   return `
-    <section class="screen admin">
-      <div class="admin-wrap">
-        <div class="sheet-links user-bar">
-          <span class="user-chip">${esc(state.user?.name || "Admin")}</span>
-          <button class="text-link" data-act="logout">Déconnexion</button>
-          <a class="text-link" href="/">Voir le site client</a>
+    <section class="screen admin console-home">
+      ${topbar("Pilotage")}
+      <div class="admin-wrap console-wrap">
+        <div class="console-head">
+          <div>
+            <p class="eyebrow">Espace administrateur</p>
+            <h1>Pilotage GRADIN</h1>
+            <p class="lede">Choisissez un sport pour gérer les matchs et les tarifs, ou ouvrez la console analytics.</p>
+          </div>
+          <div class="period-switch">
+            <button class="ghost" data-act="logout" type="button">Déconnexion</button>
+            <a class="ghost" href="/">Site client</a>
+            <button class="solid" data-act="board" type="button">Console analytics</button>
+          </div>
         </div>
-        <p class="eyebrow">Espace administrateur</p>
-        <h1>Pilotage GRADIN</h1>
-        <p class="lede">Choisissez un sport, puis gérez les matchs et les tarifs, ou ouvrez le tableau de bord des ventes.</p>
         ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
-        <div class="sports admin-sports">
+        <div class="admin-sport-grid">
           ${SPORTS.map((sport) => `
-            <button class="sport-card open" data-act="sport" data-id="${sport.id}">
+            <button class="admin-sport-card" data-act="sport" data-id="${sport.id}" type="button">
               <span class="mark">${esc(sport.name.slice(0, 1))}</span>
-              <span><strong>${esc(sport.name)}</strong><br><em>Matchs & prix</em></span>
+              <strong>${esc(sport.name)}</strong>
+              <em>Matchs & prix</em>
             </button>
           `).join("")}
-        </div>
-        <div class="done-actions" style="justify-content:flex-start;margin-top:28px;">
-          <button class="solid" data-act="board">Tableau de bord</button>
         </div>
       </div>
     </section>
@@ -226,15 +229,19 @@ function renderAdmin() {
   return `
     <section class="screen admin">
       ${topbar(meta.crumb)}
-      <div class="admin-wrap">
-        <p class="eyebrow">Base de données</p>
-        <div class="sheet-links">
-          <button class="text-link" data-act="board">Tableau de bord</button>
-          <button class="text-link" data-act="home">Changer de sport</button>
+      <div class="admin-wrap console-wrap">
+        <div class="console-head">
+          <div>
+            <p class="eyebrow">Base de données</p>
+            <h1>${editing ? "Modifier le match" : "Nouveau match"}</h1>
+          </div>
+          <div class="period-switch">
+            <button class="ghost" data-act="board" type="button">Console analytics</button>
+            <button class="ghost" data-act="home" type="button">Changer de sport</button>
+          </div>
         </div>
-        <h1>${editing ? "Modifier le match" : "Nouveau match"}</h1>
         ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
-        <form class="match-form price-form" onsubmit="return false">
+        <form class="match-form price-form console-card" onsubmit="return false">
           <p class="eyebrow">Prix des billets · ${esc(meta.crumb)}</p>
           <div class="price-grid">
             ${[...STANDS.map((stand) => ({ id: stand.id, name: stand.name })), { id: "vip", name: "Loge VIP" }].map((row) => `
@@ -245,7 +252,7 @@ function renderAdmin() {
           </div>
           <button class="solid" data-act="save-prices" type="button">Enregistrer les prix</button>
         </form>
-        <form class="match-form" onsubmit="return false">
+        <form class="match-form console-card" onsubmit="return false">
           <input id="m-id" type="hidden" value="${esc(draft.id)}" />
           <label>Compétition<input id="m-tag" value="${esc(draft.tag)}" /></label>
           <label>Équipe domicile<input id="m-home" value="${esc(draft.home)}" placeholder="Nom de l'équipe" /></label>
@@ -257,7 +264,7 @@ function renderAdmin() {
             ${editing ? `<button class="ghost" data-act="new-match" type="button">Annuler</button>` : ""}
           </div>
         </form>
-        <div class="admin-list">
+        <div class="admin-list console-card">
           ${visibleMatches().map((match) => `
             <article class="admin-row">
               <div>
@@ -589,9 +596,8 @@ async function login() {
     const data = await api("/api/admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
     setSession(data.token, data.user);
     state.notice = "";
-    state.screen = "home";
     await Promise.all([loadMatches(), loadPrices()]);
-    render();
+    await openBoard();
   } catch (error) {
     state.notice = error.message;
     render();
@@ -728,9 +734,8 @@ async function boot() {
   try {
     const data = await api("/api/admin/me");
     state.user = data.user;
-    state.screen = "home";
     await Promise.all([loadMatches(), loadPrices()]);
-    render();
+    await openBoard();
   } catch (error) {
     setSession("", null);
     state.screen = "auth";

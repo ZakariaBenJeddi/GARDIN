@@ -22,7 +22,11 @@ html, body { margin: 0; height: 100%; }
 body {
   font-family: var(--sans);
   color: var(--cream);
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
+    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
+    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
+    var(--bg);
   min-height: 100%;
 }
 button, input { font-family: inherit; }
@@ -30,7 +34,16 @@ button { cursor: pointer; }
 #app { min-height: 100%; }
 
 /* Chaque écran occupe au moins la hauteur de la fenêtre. */
-.screen { min-height: 100vh; position: relative; overflow: hidden; background: var(--bg); }
+.screen {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
+    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
+    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
+    var(--bg);
+}
 
 /* Bandeau haut : retour, marque GRADIN, fil d'Ariane. */
 .top {
@@ -715,7 +728,14 @@ h1 {
   font-weight: 500;
 }
 /* Gestion : formulaire des prix, formulaire des matchs, liste. */
-.admin { background: var(--bg); }
+.admin {
+  overflow: auto;
+  background:
+    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
+    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
+    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
+    var(--bg);
+}
 .admin-wrap { width: min(860px, calc(100% - 48px)); margin: 0 auto; padding: 108px 0 48px; }
 .admin h1 { font-size: clamp(46px, 5vw, 68px); }
 .notice { color: var(--gold-2); font-size: 14px; }
@@ -764,7 +784,9 @@ h1 {
 .board {
   overflow: auto;
   background:
-    radial-gradient(ellipse at 88% -8%, rgba(198, 163, 106, 0.16), transparent 36%),
+    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
+    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
+    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
     var(--bg);
 }
 .board-wrap { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 108px 0 72px; }
@@ -923,6 +945,63 @@ h1 {
   font-size: 12px;
 }
 .admin-sports { margin-top: 18px; }
+.admin-sport-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+.admin-sport-card {
+  min-height: 168px;
+  border: 1px solid var(--line);
+  background: #0e0d0b;
+  color: var(--cream);
+  text-align: left;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+.admin-sport-card:hover {
+  border-color: var(--gold);
+  background: #16130f;
+  transform: translateY(-3px);
+}
+.admin-sport-card .mark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(198, 163, 106, 0.4);
+  color: var(--gold-2);
+}
+.admin-sport-card strong {
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 500;
+}
+.admin-sport-card em {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.console-home .period-switch .solid,
+.admin .period-switch .solid {
+  background: var(--gold);
+  color: #14120e;
+  border: 0;
+  padding: 10px 16px;
+}
+.admin .console-card { margin-top: 18px; }
+.auth-screen .sheet {
+  background: rgba(9, 9, 8, 0.78);
+}
+@media (max-width: 980px) {
+  .admin-sport-grid { grid-template-columns: 1fr 1fr; }
+}
 .board-filters {
   display: flex;
   flex-wrap: wrap;
