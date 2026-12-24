@@ -104,9 +104,48 @@ class AuthAndTicketTest extends TestCase
             'user_id' => User::query()->where('email', 'youssef@example.ma')->value('id'),
         ]);
 
-        $this->withHeader('Authorization', 'Bearer '.$token)
+        $pdf = $this->withHeader('Authorization', 'Bearer '.$token)
             ->get('/api/tickets/'.$ticketId.'/pdf')
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->assertGreaterThan(40000, strlen($pdf->getContent()));
+    }
+
+    public function test_ticket_pdf_requires_the_owner(): void
+    {
+        $owner = $this->postJson('/api/auth/register', [
+            'name' => 'Owner',
+            'email' => 'owner@example.ma',
+            'password' => 'motdepasse',
+        ])->assertCreated()->json('token');
+
+        $other = $this->postJson('/api/auth/register', [
+            'name' => 'Autre',
+            'email' => 'autre@example.ma',
+            'password' => 'motdepasse',
+        ])->assertCreated()->json('token');
+
+        $matchId = SportMatch::query()->value('id');
+        $ticketId = $this->withHeader('Authorization', 'Bearer '.$owner)
+            ->postJson('/api/matches/'.$matchId.'/reservations', [
+                'standId' => 'nord',
+                'sector' => '1',
+                'block' => 'B',
+                'row' => '2',
+                'col' => '4',
+                'vip' => false,
+            ])
+            ->assertCreated()
+            ->json('id');
+
+        $this->flushHeaders();
+        $this->get('/api/tickets/'.$ticketId.'/pdf')->assertStatus(401);
+
+        $this->withHeader('Authorization', 'Bearer '.$other)
+            ->get('/api/tickets/'.$ticketId.'/pdf')
+            ->assertStatus(403)
+            ->assertJsonPath('error', 'Ce billet ne vous appartient pas.');
     }
 }
