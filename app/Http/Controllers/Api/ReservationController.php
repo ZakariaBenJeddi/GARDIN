@@ -99,6 +99,25 @@ class ReservationController extends Controller
     /* Envoie le billet à l'e-mail du compte connecté. La place reste vendue si l'envoi échoue. */
     private function sendTicket(User $user, Reservation $reservation): bool
     {
+        $mailer = (string) config('mail.default');
+        /* Le mailer log écrit le billet dans le journal : la boîte du client ne le reçoit pas. */
+        if ($mailer === 'log') {
+            try {
+                Mail::to($user->email)->send(new TicketBooked($user, $reservation->load('match')));
+            } catch (\Throwable $exception) {
+                Log::error('Journal du billet impossible.', [
+                    'reservation' => $reservation->id,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
+            Log::warning('Billet non remis : MAIL_MAILER='.$mailer.' n\'envoie pas vers une boîte mail.', [
+                'reservation' => $reservation->id,
+                'email' => $user->email,
+            ]);
+
+            return false;
+        }
+
         try {
             Mail::to($user->email)->send(new TicketBooked($user, $reservation->load('match')));
 

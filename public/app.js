@@ -1066,7 +1066,7 @@ function renderDone() {
         <p class="lede" style="margin-inline:auto;">${esc(match.home)} — ${esc(match.away)} · ${esc(match.when)}. Présente ce billet à la porte, 45 minutes avant le coup d’envoi.</p>
         <p class="lede" style="margin-inline:auto;">${state.emailSent
           ? `Un e-mail avec ce billet a été envoyé à ${esc(state.bookedEmail)}. Le téléchargement reste facultatif.`
-          : `Le billet est gardé. L’e-mail vers ${esc(state.bookedEmail || "votre compte")} n’a pas pu partir : téléchargez le PDF.`}</p>
+          : `Le billet est gardé. Aucun e-mail n’a été remis à ${esc(state.bookedEmail || "votre compte")}. Téléchargez le PDF.`}</p>
         ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
         ${ticketMarkup()}
         <div class="code">CODE ${esc(state.code)}</div>

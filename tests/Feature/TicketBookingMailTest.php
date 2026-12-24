@@ -72,6 +72,30 @@ class TicketBookingMailTest extends TestCase
         $this->assertStringContainsString('Salma', $rendered);
     }
 
+    public function test_booking_does_not_claim_delivery_when_mailer_only_logs(): void
+    {
+        config(['mail.default' => 'log']);
+
+        $token = $this->postJson('/api/auth/register', [
+            'name' => 'Imane',
+            'email' => 'imane@example.ma',
+            'password' => 'motdepasse',
+        ])->assertCreated()->json('token');
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/matches/derby/reservations', [
+                'standId' => 'sud',
+                'sector' => '2',
+                'block' => 'C',
+                'row' => '4',
+                'col' => '6',
+                'vip' => false,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('email', 'imane@example.ma')
+            ->assertJsonPath('emailSent', false);
+    }
+
     public function test_ticket_preview_and_image_require_the_client(): void
     {
         $this->postJson('/api/tickets/preview', [
