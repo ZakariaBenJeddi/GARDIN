@@ -68,15 +68,26 @@ function setSession(token, user) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+function apiError(data) {
+  if (data && typeof data.error === "string" && data.error) return data.error;
+  if (data && typeof data.message === "string" && data.message && data.message.length <= 220) return data.message;
+  return "Le serveur n'a pas répondu.";
+}
+
 async function api(path, options = {}) {
   const headers = {
     "Content-Type": "application/json",
     ...(options.headers || {}),
   };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
-  const res = await fetch(path, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(path, { ...options, headers });
+  } catch (error) {
+    throw new Error("Le serveur n'a pas répondu. Lancez php artisan serve, puis rechargez la page.");
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Le serveur n'a pas répondu.");
+  if (!res.ok) throw new Error(apiError(data));
   return data;
 }
 
