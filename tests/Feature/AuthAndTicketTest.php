@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\TicketBooked;
 use App\Models\SportMatch;
 use App\Models\User;
 use App\Services\GradinSchema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /* Auth client/admin, réservation liée au client, PDF billet. */
@@ -76,6 +78,8 @@ class AuthAndTicketTest extends TestCase
 
     public function test_client_can_book_and_download_pdf(): void
     {
+        Mail::fake();
+
         $register = $this->postJson('/api/auth/register', [
             'name' => 'Youssef',
             'email' => 'youssef@example.ma',
@@ -111,6 +115,7 @@ class AuthAndTicketTest extends TestCase
 
         $this->assertStringStartsWith('%PDF', $pdf->getContent());
         $this->assertGreaterThan(40000, strlen($pdf->getContent()));
+        Mail::assertSent(TicketBooked::class, fn (TicketBooked $mail) => $mail->hasTo('youssef@example.ma'));
     }
 
     public function test_ticket_pdf_requires_the_owner(): void

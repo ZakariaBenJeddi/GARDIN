@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\TicketBooked;
 use App\Models\Reservation;
 use App\Models\SportMatch;
+use App\Models\User;
 use App\Support\Gradin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 /* Billets : liste globale, liste d'un match, et vente d'une place. */
 class ReservationController extends Controller
@@ -82,6 +86,30 @@ class ReservationController extends Controller
             'price' => Gradin::categoryPrice((string) $sport, $standId, $vip === 1),
         ]);
 
-        return response()->json($saved->toFrontend(), 201);
+        /** @var User $user */
+        $user = $request->user();
+        $emailSent = $this->sendTicket($user, $saved);
+
+        return response()->json($saved->toFrontend() + [
+            'email' => $user->email,
+            'emailSent' => $emailSent,
+        ], 201);
+    }
+
+    /* Envoie le billet à l'e-mail du compte connecté. La place reste vendue si l'envoi échoue. */
+    private function sendTicket(User $user, Reservation $reservation): bool
+    {
+        try {
+            Mail::to($user->email)->send(new TicketBooked($user, $reservation->load('match')));
+
+            return true;
+        } catch (\Throwable $exception) {
+            Log::error('Envoi du billet impossible.', [
+                'reservation' => $reservation->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 }

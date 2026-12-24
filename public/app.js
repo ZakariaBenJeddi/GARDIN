@@ -106,6 +106,9 @@ const state = {
   booked: [],
   code: "",
   ticketId: null,
+  passUrl: "",
+  emailSent: false,
+  bookedEmail: "",
   notice: "",
   myTickets: [],
   prices: {
@@ -205,10 +208,20 @@ function courtImage() {
 
 /* Photo rapprochée de la tribune, utilisée pendant la descente. */
 function photoFor(stand) {
-  if (state.sport === "basket") return `assets/arena-${stand.id}.jpg?v=2`;
-  if (state.sport === "tennis") return `assets/court-${stand.id}.jpg?v=4`;
-  if (state.sport === "ufc") return `assets/octagon-${stand.id}.jpg?v=2`;
+  const sport = activeSport();
+  if (sport === "basket") return `assets/arena-${stand.id}.jpg?v=2`;
+  if (sport === "tennis") return `assets/court-${stand.id}.jpg?v=4`;
+  if (sport === "ufc") return `assets/octagon-${stand.id}.jpg?v=2`;
   return stand.photo;
+}
+
+/* Mot du terrain, selon le sport du match. */
+function fieldToward() {
+  const sport = activeSport();
+  if (sport === "basket") return "Vers le parquet";
+  if (sport === "tennis") return "Vers le court";
+  if (sport === "ufc") return "Vers l'octogone";
+  return "Vers la pelouse";
 }
 
 /* Nombre de secteurs de cette tribune dans ce lieu. */
@@ -392,40 +405,66 @@ function miniView() {
   return `<div class="mini-view"><div class="mini-sky"></div><div class="mini-stand"></div><div class="mini-pitch"></div><div class="mini-tag">Vue depuis ce siège</div></div>`;
 }
 
-/* HTML du billet (place, porte, prix). Le bouton de confirmation n'est là que sur l'écran sièges. */
+/* Billet affiché : le même dessin que le PDF téléchargé. */
 function ticketMarkup() {
+  const image = state.passUrl
+    ? `<img class="pass-image" src="${esc(state.passUrl)}" alt="Billet GRADIN" />`
+    : `<p class="pass-wait">Préparation du billet…</p>`;
+  const keep = state.screen === "seats"
+    ? `<div class="pass-actions"><button class="solid" data-act="keep" type="button">Garder ce siège</button></div>`
+    : "";
+  return `<div class="pass-sheet">${image}${keep}</div>`;
+}
+
+/* Charge une image de billet protégée par le jeton client. */
+async function loadPass(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${state.token}`,
+      ...(options.headers || {}),
+    },
+  });
+  if (!res.ok) throw new Error("Billet indisponible.");
+  const blob = await res.blob();
+  if (state.passUrl) URL.revokeObjectURL(state.passUrl);
+  state.passUrl = URL.createObjectURL(blob);
+}
+
+/* Aperçu du billet de la place choisie, avant confirmation. */
+async function loadSeatPass() {
   const stand = standById(state.stand);
-  const match = matchById(state.match);
-  const vip = state.vip;
-  const title = vip ? "Loge 12" : `${state.seat.blockName}`;
-  const where = vip ? "Loge · Niveau 5" : `${stand.name} · Secteur ${state.sector}`;
-  const row = vip ? "6" : state.seat.row;
-  const seat = vip ? "Loge" : state.seat.col;
-  const gate = vip ? "VIP" : stand.gate;
-  const rowLabel = vip ? "Places" : "Rang";
-  const seatLabel = vip ? "Entrée" : "Siège";
-  return `
-    <article class="ticket ${vip ? "vip" : ""}">
-      ${miniView()}
-      <div class="ticket-body">
-        <div class="where">${esc(where)}</div>
-        <h2>${esc(title)}</h2>
-        <div class="meta">
-          <div>${esc(rowLabel)}<b>${esc(row)}</b></div>
-          <div>${esc(seatLabel)}<b>${esc(seat)}</b></div>
-          <div>Porte<b>${esc(gate)}</b></div>
-        </div>
-        ${state.screen === "seats" ? `<div class="ticket-actions">
-          <button class="ghost" data-act="vip">${vip ? "Revenir au siège" : `Voir la loge · ${priceFor(activeSport(), "vip")} DH`}</button>
-          <button class="text-btn" data-act="keep">${vip ? "Choisir cette loge" : "Garder ce siège"}</button>
-        </div>` : ""}
-      </div>
-      <aside class="ticket-side">
-        ${barcode(vip ? "loge-12" : seatKey(stand.id, state.sector, state.seat.block, state.seat.row, state.seat.col))}
-        <div class="amount">${priceOf()}<small>DH</small></div>
-      </aside>
-    </article>
-  `;
+  const seat = state.seat;
+  if (!stand || !seat || !state.match) return;
+  try {
+    await loadPass("/api/tickets/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        matchId: state.match,
+        standId: stand.id,
+        block: seat.block,
+        row: String(seat.row),
+        col: String(seat.col),
+        vip: false,
+      }),
+    });
+    if (state.screen === "seats" && state.seat === seat) render();
+  } catch (error) {
+    state.notice = error.message;
+    if (state.screen === "seats") render();
+  }
+}
+
+/* Image du billet confirmé, identique au fichier téléchargé. */
+async function loadBookedPass(id) {
+  try {
+    await loadPass(`/api/tickets/${id}/image`);
+    if (state.screen === "done" && state.ticketId === id) render();
+  } catch (error) {
+    state.notice = error.message;
+    if (state.screen === "done") render();
+  }
 }
 
 /* Bandeau haut : marque GRADIN, fil d'Ariane, et bouton retour si besoin. */
@@ -975,7 +1014,7 @@ function renderSeats() {
       <div class="bowl-view">
         <div class="mosaic-wrap">
           <div class="mosaic">${bands}</div>
-          <div class="toward">Vers la pelouse</div>
+          <div class="toward">${esc(fieldToward())}</div>
           <div class="pitch-lip"></div>
         </div>
       </div>
@@ -994,25 +1033,12 @@ function renderSeats() {
 function renderView() {
   const stand = standById(state.stand);
   const match = matchById(state.match);
-  const label = state.vip
-    ? "Loge 12 · Niveau 5"
-    : `${stand.name} · Secteur ${state.sector} · ${state.seat.blockName} · Rang ${state.seat.row} · Siège ${state.seat.col}`;
+  const label = `${stand.name} · Secteur ${state.sector} · ${state.seat.blockName} · Rang ${state.seat.row} · Siège ${state.seat.col}`;
   return `
-    <section class="screen view-screen ${state.vip ? "vip" : ""}">
-      ${topbar(`<b>Vue depuis ${state.vip ? "la loge" : "ton siège"}</b>`, true)}
-      <div class="sky"></div>
-      <div class="opposite"></div>
-      <div class="pitch3d">
-        <div class="line half"></div>
-        <div class="line circle"></div>
-        <div class="line box"></div>
-        <div class="goal"></div>
-      </div>
-      <div class="rail">${Array.from({ length: 18 }, (_, i) => `<span class="${i === 9 ? "on" : ""}"></span>`).join("")}</div>
-      <div class="lounge">
-        <div class="glass"><div class="pitch-bit"></div></div>
-        <div class="chairs">${Array.from({ length: 6 }, () => "<i></i>").join("")}</div>
-      </div>
+    <section class="screen view-screen">
+      ${topbar("<b>Vue depuis ton siège</b>", true)}
+      <img class="seat-photo" src="${esc(photoFor(stand))}" alt="Vue depuis ${esc(stand.name)}" />
+      <div class="seat-shade"></div>
       <div class="view-card">
         <div class="tip" style="position:relative; width:auto;">
           <div class="kicker">${esc(match.home)} — ${esc(match.away)}</div>
@@ -1038,6 +1064,10 @@ function renderDone() {
         <p class="eyebrow">Billet confirmé</p>
         <h1>Ta place est gardée.</h1>
         <p class="lede" style="margin-inline:auto;">${esc(match.home)} — ${esc(match.away)} · ${esc(match.when)}. Présente ce billet à la porte, 45 minutes avant le coup d’envoi.</p>
+        <p class="lede" style="margin-inline:auto;">${state.emailSent
+          ? `Un e-mail avec ce billet a été envoyé à ${esc(state.bookedEmail)}. Le téléchargement reste facultatif.`
+          : `Le billet est gardé. L’e-mail vers ${esc(state.bookedEmail || "votre compte")} n’a pas pu partir : téléchargez le PDF.`}</p>
+        ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
         ${ticketMarkup()}
         <div class="code">CODE ${esc(state.code)}</div>
         <div class="done-actions">
@@ -1238,7 +1268,10 @@ app.addEventListener("click", (event) => {
       col: target.dataset.col,
     };
     state.vip = false;
+    if (state.passUrl) URL.revokeObjectURL(state.passUrl);
+    state.passUrl = "";
     render();
+    loadSeatPass();
   }
     /* Ferme le billet sans garder le siège. */
     if (act === "clear") {
@@ -1482,15 +1515,18 @@ async function confirmSeat() {
         block: state.seat.block,
         row: String(state.seat.row),
         col: String(state.seat.col),
-        vip: state.vip,
+        vip: false,
       }),
     });
     if (!state.booked.includes(key)) state.booked.push(key);
     state.code = saved.code;
     state.ticketId = saved.id;
+    state.emailSent = saved.emailSent === true;
+    state.bookedEmail = saved.email || state.user?.email || "";
     state.notice = "";
     state.screen = "done";
     render();
+    loadBookedPass(saved.id);
   } catch (error) {
     state.notice = error.message;
     try {
