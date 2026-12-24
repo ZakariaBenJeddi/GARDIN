@@ -348,21 +348,9 @@ function esc(value) {
     .replaceAll('"', "&quot;");
 }
 
-/* Icône SVG de la carte sport. */
-function icon(id) {
-  if (id === "football") {
-    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2 14.6 9.4 13.6 12.6H10.4L9.4 9.4Z"/><path d="M12 3.5 14.6 9.4M9.4 9.4 12 3.5M8 12.2 9.4 9.4M16 12.2 14.6 9.4M10.4 12.6 8.2 18.2M13.6 12.6 15.8 18.2M8.2 18.2h7.6"/></svg>`;
-  }
-  if (id === "basket") {
-    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6.5c2 1.6 3.2 3.4 3.5 5.5S8 16.4 6 18M18 6.5c-2 1.6-3.2 3.4-3.5 5.5S16 16.4 18 18"/></svg>`;
-  }
-  if (id === "tennis") {
-    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8 4.4c2.4 2 3.6 4.6 3.6 7.6S10.4 17.6 8 19.6M16 4.4c-2.4 2-3.6 4.6-3.6 7.6s1.2 5.6 3.6 7.6"/></svg>`;
-  }
-  if (id === "ufc") {
-    return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3.5 18.2 7v6.2L12 20.5 5.8 13.2V7Z"/></svg>`;
-  }
-  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8 9.5h8M8 14.5h8M10 7.2v9.6M14 7.2v9.6"/></svg>`;
+/* Petite photo de chaque sport, affichée sur la carte. */
+function sportThumb(id) {
+  return `assets/sport-${id}.jpg`;
 }
 
 /* Vue aérienne. live=true ajoute les zones cliquables des tribunes. */
@@ -452,7 +440,8 @@ function topbar(crumb, back) {
   `;
 }
 
-/* Quatre photos empilées sur l'accueil. Le survol d'un sport en affiche une. */
+/* Photo par défaut de l'accueil, puis photo du sport survolé. */
+const DEFAULT_VENUE = { src: "assets/login-bg.jpg", alt: "Complexe sportif la nuit", name: "Tous les sports" };
 const VENUE_PREVIEW = {
   football: { src: "assets/stadium.jpg", alt: "Stade vu du ciel", name: "Football" },
   basket: { src: "assets/arena.jpg?v=2", alt: "Salle vue du ciel", name: "Basket" },
@@ -460,12 +449,13 @@ const VENUE_PREVIEW = {
   ufc: { src: "assets/octagon.jpg?v=2", alt: "Octogone vu du ciel", name: "UFC" },
 };
 
-/* Fondu vers la photo du sport survolé, et relance le nom du lieu. */
+/* Sans survol : photo de nuit. Au survol : photo du sport. */
 function previewVenue(id) {
   const park = document.querySelector(".park.preview");
-  const venue = VENUE_PREVIEW[id] || VENUE_PREVIEW.football;
+  const sport = VENUE_PREVIEW[id] ? id : "default";
+  const venue = VENUE_PREVIEW[id] || DEFAULT_VENUE;
   if (!park) return;
-  park.querySelectorAll("img").forEach((img) => img.classList.toggle("is-on", img.dataset.sport === (VENUE_PREVIEW[id] ? id : "football")));
+  park.querySelectorAll("img").forEach((img) => img.classList.toggle("is-on", img.dataset.sport === sport));
   const caption = park.querySelector(".venue-name");
   if (!caption) return;
   caption.textContent = venue.name;
@@ -505,14 +495,15 @@ function renderAuth() {
 /* Écran d'accueil : choix du sport, photo du lieu à droite. */
 function renderSport() {
   return `
-    <section class="screen intro">
+    <section class="screen intro sport-screen">
       <div class="park preview">
         <div class="world">
+          <img data-sport="default" class="is-on" src="${DEFAULT_VENUE.src}" alt="${esc(DEFAULT_VENUE.alt)}" draggable="false" />
           ${Object.entries(VENUE_PREVIEW).map(([id, venue]) => `
-            <img data-sport="${id}" class="${id === "football" ? "is-on" : ""}" src="${venue.src}" alt="${esc(venue.alt)}" draggable="false" />
+            <img data-sport="${id}" src="${venue.src}" alt="${esc(venue.alt)}" draggable="false" />
           `).join("")}
         </div>
-        <p class="venue-name in">Football</p>
+        <p class="venue-name in">${esc(DEFAULT_VENUE.name)}</p>
       </div>
       <div class="sheet">
         <div class="sheet-links user-bar">
@@ -522,11 +513,11 @@ function renderSport() {
         </div>
         <p class="eyebrow">Gradin</p>
         <h1>Choisissez le sport.</h1>
-        <p class="lede">Le stade s’ouvre vu du ciel. Vous survolez une tribune, vous descendez, et vous voyez la pelouse avant de réserver.</p>
+        <p class="lede">Survolez un sport pour voir son lieu, puis choisissez votre match.</p>
         <div class="sports">
           ${SPORTS.map((sport) => `
             <button class="sport-card ${sport.open ? "open" : ""}" data-act="sport" data-id="${sport.id}" ${sport.open ? "" : "disabled"}>
-              <span class="mark">${icon(sport.id)}</span>
+              <span class="mark"><img src="${sportThumb(sport.id)}" alt="" /></span>
               <span><strong>${esc(sport.name)}</strong><br><em>${esc(sport.note)}</em></span>
             </button>
           `).join("")}
@@ -1093,6 +1084,12 @@ function render() {
     done: renderDone,
   }[state.screen];
   app.innerHTML = view();
+  if (state.screen === "sport") {
+    sportPreviewArmed = false;
+    window.setTimeout(() => {
+      if (state.screen === "sport") sportPreviewArmed = true;
+    }, 280);
+  }
   if (state.screen === "flying") {
     const section = app.querySelector(".map-screen");
     const id = state.stand;
@@ -1284,11 +1281,14 @@ app.addEventListener("click", (event) => {
   }
 });
 
+/* Évite qu'un clic d'inscription laisse le curseur sur une carte et change la photo tout seul. */
+let sportPreviewArmed = false;
+
 /* Survol : change la photo du sport, allume une tribune, ou décrit un siège. */
 app.addEventListener("pointerover", (event) => {
   const card = event.target.closest(".sport-card");
   if (card && state.screen === "sport" && card.dataset.id) {
-    previewVenue(card.dataset.id);
+    if (sportPreviewArmed) previewVenue(card.dataset.id);
     return;
   }
   const stand = event.target.closest(".stand");
@@ -1317,6 +1317,7 @@ app.addEventListener("pointerover", (event) => {
 
 /* Fait suivre la bulle du curseur, sans la laisser sortir de l'écran. */
 app.addEventListener("pointermove", (event) => {
+  if (state.screen === "sport") sportPreviewArmed = true;
   const tip = document.getElementById("tip");
   if (!tip || tip.hidden) return;
   if (!event.target.closest(".stand, .seat")) return;
@@ -1334,7 +1335,7 @@ app.addEventListener("pointerout", (event) => {
   const card = event.target.closest(".sport-card");
   if (card && state.screen === "sport") {
     const next = event.relatedTarget && event.relatedTarget.closest && event.relatedTarget.closest(".sport-card");
-    if (!next) previewVenue("football");
+    if (!next) previewVenue("default");
   }
   if (event.target.closest(".stand")) {
     const to = event.relatedTarget && event.relatedTarget.closest && event.relatedTarget.closest(".stand");

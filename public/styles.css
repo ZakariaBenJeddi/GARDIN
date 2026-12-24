@@ -361,10 +361,17 @@ h1 {
 .sport-card strong { font-family: var(--serif); font-size: 26px; font-weight: 500; }
 .sport-card em { font-style: normal; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .sport-card .mark {
-  width: 36px; height: 36px;
-  display: grid; place-items: center;
+  width: 44px; height: 44px;
+  display: block;
+  overflow: hidden;
   border: 1px solid var(--line);
   color: var(--muted);
+}
+.sport-card .mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .sport-card.open {
   background: var(--cream);
@@ -372,7 +379,7 @@ h1 {
   border-color: var(--cream);
 }
 .sport-card.open em { color: #8a6230; }
-.sport-card.open .mark { background: var(--ink); color: var(--gold-2); border-color: var(--ink); }
+.sport-card.open .mark { background: transparent; border-color: rgba(20, 18, 14, 0.22); }
 .sport-card.open:hover { transform: translateY(-3px); }
 .sport-card:disabled { cursor: default; opacity: 0.55; }
 .sport-card:not(:disabled):not(.open):hover { border-color: rgba(198, 163, 106, 0.6); }
@@ -713,6 +720,11 @@ h1 {
 @media (max-width: 800px) {
   .intro .park { left: 0; right: 0; opacity: 0.55; }
   .sheet { background: rgba(14, 16, 19, 0.94); padding: 72px 20px 36px; }
+  .sport-screen .park { opacity: 1; }
+  .sport-screen .world { transform: translateX(-22%); }
+  .sport-screen .sheet {
+    background: linear-gradient(180deg, rgba(7, 12, 20, 0.72) 0%, rgba(7, 12, 20, 0.55) 100%);
+  }
   h1 { font-size: 52px; }
   .fly-caption strong { font-size: 42px; }
   .ticket { grid-template-columns: 1fr; }
