@@ -36,6 +36,8 @@ Route::middleware(AuthenticateClient::class)->group(function () {
     Route::post('/auth/logout', [ClientAuthController::class, 'logout']);
     Route::get('/my/reservations', [ReservationController::class, 'mine']);
     Route::post('/matches/{match}/reservations', [ReservationController::class, 'store']);
+    Route::post('/tickets/preview', [TicketController::class, 'preview']);
+    Route::get('/tickets/{id}/image', [TicketController::class, 'image']);
     Route::get('/tickets/{id}/pdf', [TicketController::class, 'pdf']);
 });
 

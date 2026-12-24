@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\TicketBooked;
 use App\Models\SportMatch;
 use App\Models\User;
 use App\Services\GradinSchema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /* Auth client/admin, réservation liée au client, PDF billet. */
@@ -76,6 +78,8 @@ class AuthAndTicketTest extends TestCase
 
     public function test_client_can_book_and_download_pdf(): void
     {
+        Mail::fake();
+
         $register = $this->postJson('/api/auth/register', [
             'name' => 'Youssef',
             'email' => 'youssef@example.ma',
@@ -104,9 +108,49 @@ class AuthAndTicketTest extends TestCase
             'user_id' => User::query()->where('email', 'youssef@example.ma')->value('id'),
         ]);
 
-        $this->withHeader('Authorization', 'Bearer '.$token)
+        $pdf = $this->withHeader('Authorization', 'Bearer '.$token)
             ->get('/api/tickets/'.$ticketId.'/pdf')
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->assertGreaterThan(40000, strlen($pdf->getContent()));
+        Mail::assertSent(TicketBooked::class, fn (TicketBooked $mail) => $mail->hasTo('youssef@example.ma'));
+    }
+
+    public function test_ticket_pdf_requires_the_owner(): void
+    {
+        $owner = $this->postJson('/api/auth/register', [
+            'name' => 'Owner',
+            'email' => 'owner@example.ma',
+            'password' => 'motdepasse',
+        ])->assertCreated()->json('token');
+
+        $other = $this->postJson('/api/auth/register', [
+            'name' => 'Autre',
+            'email' => 'autre@example.ma',
+            'password' => 'motdepasse',
+        ])->assertCreated()->json('token');
+
+        $matchId = SportMatch::query()->value('id');
+        $ticketId = $this->withHeader('Authorization', 'Bearer '.$owner)
+            ->postJson('/api/matches/'.$matchId.'/reservations', [
+                'standId' => 'nord',
+                'sector' => '1',
+                'block' => 'B',
+                'row' => '2',
+                'col' => '4',
+                'vip' => false,
+            ])
+            ->assertCreated()
+            ->json('id');
+
+        $this->flushHeaders();
+        $this->get('/api/tickets/'.$ticketId.'/pdf')->assertStatus(401);
+
+        $this->withHeader('Authorization', 'Bearer '.$other)
+            ->get('/api/tickets/'.$ticketId.'/pdf')
+            ->assertStatus(403)
+            ->assertJsonPath('error', 'Ce billet ne vous appartient pas.');
     }
 }

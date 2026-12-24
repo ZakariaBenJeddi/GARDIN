@@ -575,6 +575,44 @@ h1 {
   place-items: center;
 }
 
+/* Billet sport, le même dessin que le PDF. */
+.pass-sheet {
+  position: relative;
+  z-index: 7;
+  width: min(920px, calc(100% - 28px));
+}
+.pass-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+.pass-wait {
+  margin: 0;
+  padding: 28px;
+  text-align: center;
+  color: var(--cream);
+  background: rgba(12, 11, 10, 0.82);
+}
+.pass-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+.seat-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.seat-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(7, 8, 12, 0.55), rgba(7, 8, 12, 0.18) 42%, rgba(7, 8, 12, 0.62));
+}
+
 /* Aperçu de la vue : pelouse en perspective, ou loge VIP. */
 .view-screen { min-height: 100vh; position: relative; background: #07080c; overflow: hidden; }
 .view-screen .brand, .view-screen .crumb, .view-screen .crumb b { color: var(--cream); }
@@ -709,7 +747,8 @@ h1 {
   background-attachment: fixed;
   background-repeat: no-repeat;
 }
-.done-card { text-align: center; width: min(740px, 100%); }
+.done-card { text-align: center; width: min(960px, 100%); }
+.done-card .pass-sheet { margin: 18px auto 0; }
 .done-card h1 { font-size: clamp(52px, 6vw, 80px); }
 .done .ticket { text-align: left; margin-top: 8px; }
 .code { margin-top: 14px; color: var(--gold); letter-spacing: 0.22em; font-size: 12px; }

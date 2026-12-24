@@ -13,7 +13,15 @@ class EnsureGradinSchema
     /* Avant le contrôleur : tables et données de départ, sans toucher à l'existant. */
     public function handle(Request $request, Closure $next): Response
     {
-        GradinSchema::ensure();
+        try {
+            GradinSchema::ensure();
+        } catch (\Throwable $error) {
+            report($error);
+
+            return response()->json([
+                'error' => GradinSchema::unavailableMessage($error),
+            ], 503);
+        }
 
         return $next($request);
     }

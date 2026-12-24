@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Admin;
 use Illuminate\Support\Facades\DB;
+use PDO;
 
 /*
  * Schéma MySQL de GRADIN.
@@ -20,12 +21,28 @@ class GradinSchema
         self::$ready = false;
     }
 
+    /* Message lisible quand MySQL refuse la connexion ou n'est pas démarré. */
+    public static function unavailableMessage(\Throwable $error): string
+    {
+        $message = $error->getMessage();
+        if (str_contains($message, 'Access denied') || str_contains($message, '[1045]')) {
+            return 'Connexion MySQL refusée. Vérifiez DB_USERNAME et DB_PASSWORD dans le fichier .env.';
+        }
+        if (str_contains($message, 'Connection refused') || str_contains($message, '[2002]') || str_contains($message, 'actively refused')) {
+            return 'MySQL ne répond pas. Démarrez MySQL, puis rechargez la page.';
+        }
+
+        return 'La base de données est inaccessible. Vérifiez que MySQL tourne, puis rechargez la page.';
+    }
+
     /* Crée ce qui manque. Une seconde fois dans le même processus ne refait rien. */
     public static function ensure(): void
     {
         if (self::$ready) {
             return;
         }
+
+        self::ensureDatabase();
 
         /* Clients : e-mail unique, jeton API pour le SPA. */
         DB::unprepared(
@@ -191,5 +208,51 @@ class GradinSchema
         }
 
         self::$ready = true;
+    }
+
+    /* Crée la base MySQL si le serveur répond mais que la base n'existe pas encore. */
+    private static function ensureDatabase(): void
+    {
+        if (config('database.default') !== 'mysql') {
+            return;
+        }
+
+        try {
+            DB::connection()->getPdo();
+
+            return;
+        } catch (\Throwable $error) {
+            if (! self::databaseIsMissing($error)) {
+                throw $error;
+            }
+        }
+
+        $database = (string) config('database.connections.mysql.database');
+        if (preg_match('/^[A-Za-z0-9_]+$/', $database) !== 1) {
+            throw new \RuntimeException('Nom de base MySQL invalide.');
+        }
+
+        $host = (string) config('database.connections.mysql.host');
+        $port = (string) config('database.connections.mysql.port');
+        $username = (string) config('database.connections.mysql.username');
+        $password = (string) config('database.connections.mysql.password');
+        $pdo = new PDO(
+            sprintf('mysql:host=%s;port=%s;charset=utf8mb4', $host, $port),
+            $username,
+            $password,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+        );
+        $pdo->exec('CREATE DATABASE IF NOT EXISTS `'.$database.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+
+        DB::purge('mysql');
+        DB::reconnect('mysql');
+    }
+
+    /* MySQL répond, mais la base nommée dans .env n'existe pas encore. */
+    private static function databaseIsMissing(\Throwable $error): bool
+    {
+        $message = $error->getMessage();
+
+        return str_contains($message, 'Unknown database') || str_contains($message, '[1049]');
     }
 }
