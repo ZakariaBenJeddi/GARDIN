@@ -904,33 +904,47 @@ function renderStadium() {
   `;
 }
 
-/* Liste des secteurs de la tribune, avec les places encore libres. */
+/* Colonnes du plan : assez de cases pour rester cliquables sur la photo. */
+function sectorColumns(count) {
+  if (count <= 4) return count;
+  if (count <= 8) return 4;
+  if (count <= 16) return 8;
+  if (count <= 32) return count > 26 ? 16 : 13;
+  return 15;
+}
+
+/* Liste des secteurs, posée sur la photo de la tribune du sport choisi. */
 function renderSectors() {
   const stand = standById(state.stand);
   const match = matchById(state.match);
   const count = sectorTotal(stand.id, match);
-  const standSeats = count * SEATS_PER_SECTOR;
+  const sport = state.sport || "football";
   const cells = [];
   for (let i = 1; i <= count; i++) {
     const code = sectorCode(i);
     const free = sectorFree(stand.id, code);
     cells.push(`
-      <button class="sector" data-act="sector" data-id="${code}" type="button">
-        <span class="tag">Secteur ${code}</span>
-        <strong>${dh(free)}</strong>
-        <em>${free === SEATS_PER_SECTOR ? "places libres" : "places restantes"}</em>
+      <button class="sector-zone ${free === 0 ? "full" : ""}" data-act="sector" data-id="${code}" data-free="${free}" type="button" aria-label="Secteur ${code}, ${dh(free)} places ${free === SEATS_PER_SECTOR ? "libres" : "restantes"}">
+        <span>${code}</span>
+        <em>${dh(free)}</em>
       </button>
     `);
   }
   return `
     <section class="screen sectors-screen">
       ${topbar(`<b>${esc(stand.name)}</b> · ${esc(match.home)} — ${esc(match.away)}`, true)}
-      <div class="sector-wrap">
-        <p class="eyebrow">${esc(venueOf(match).name)} · ${dh(stadiumCapacity(match))} places</p>
-        <h1>Choisissez un secteur.</h1>
-        <p class="lede">${esc(stand.name)} compte ${dh(standSeats)} places, réparties en ${count} secteurs. Chaque secteur affiche 384 sièges. Le reste du stade reste disponible, sans dessiner chaque chaise.</p>
-        <div class="sectors">${cells.join("")}</div>
+      <div class="stand-map">
+        <div class="stand-map-copy">
+          <p class="eyebrow">${esc(venueOf(match).name)} · ${dh(stadiumCapacity(match))} places</p>
+          <h1>Choisissez un secteur.</h1>
+          <p class="lede">${esc(stand.name)} · ${count} secteurs sur la photo. Chaque secteur ouvre 384 sièges.</p>
+        </div>
+        <div class="stand-stage sport-${esc(sport)} zone-${esc(stand.id)}">
+          <img src="${photoFor(stand)}" alt="${esc(stand.name)}" draggable="false" />
+          <div class="sector-layer count-${count}" style="--sector-cols:${sectorColumns(count)}">${cells.join("")}</div>
+        </div>
       </div>
+      <div class="tip" id="tip" hidden></div>
     </section>
   `;
 }
@@ -1299,6 +1313,17 @@ app.addEventListener("pointerover", (event) => {
     showTip(tipCard("Tribune", info.name, `${left} places restantes`, priceFor(activeSport(), info.id)), event.clientX, event.clientY);
     return;
   }
+  const sector = event.target.closest(".sector-zone");
+  if (sector && state.screen === "sectors") {
+    const free = Number(sector.dataset.free || 0);
+    const standInfo = standById(state.stand);
+    showTip(
+      tipCard(standInfo.name, `Secteur ${sector.dataset.id}`, `${dh(free)} places ${free === SEATS_PER_SECTOR ? "libres" : "restantes"}`, priceFor(activeSport(), standInfo.id), free === 0),
+      event.clientX,
+      event.clientY
+    );
+    return;
+  }
   const seat = event.target.closest(".seat");
   if (seat && state.screen === "seats") {
     const standInfo = standById(state.stand);
@@ -1320,7 +1345,7 @@ app.addEventListener("pointermove", (event) => {
   if (state.screen === "sport") sportPreviewArmed = true;
   const tip = document.getElementById("tip");
   if (!tip || tip.hidden) return;
-  if (!event.target.closest(".stand, .seat")) return;
+  if (!event.target.closest(".stand, .seat, .sector-zone")) return;
   const rect = tip.getBoundingClientRect();
   let left = event.clientX + 18;
   let top = event.clientY + 18;
@@ -1345,6 +1370,9 @@ app.addEventListener("pointerout", (event) => {
     }
   }
   if (event.target.closest(".seat") && !(event.relatedTarget && event.relatedTarget.closest && event.relatedTarget.closest(".seat"))) {
+    hideTip();
+  }
+  if (event.target.closest(".sector-zone") && !(event.relatedTarget && event.relatedTarget.closest && event.relatedTarget.closest(".sector-zone"))) {
     hideTip();
   }
 });

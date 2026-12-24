@@ -889,31 +889,106 @@ h1 {
 .cat-nums span { color: var(--muted); font-size: 12px; margin-top: 3px; }
 .blocks-left { letter-spacing: 0.04em; color: var(--gold) !important; }
 
-/* Grille des secteurs d'une tribune. */
+/* Secteurs posés sur la photo de la tribune choisie. */
 .sectors-screen {
   overflow: auto;
-  background-color: var(--bg);
-  background-image: var(--app-bg);
-  background-size: cover;
-  background-position: center top;
-  background-attachment: fixed;
-  background-repeat: no-repeat;
+  background: #090b0e;
 }
-.sector-wrap { width: min(980px, calc(100% - 48px)); margin: 0 auto; padding: 108px 0 72px; }
-.sector-wrap h1 { max-width: 12ch; }
-.sector-wrap .lede { max-width: 560px; }
-.sectors { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
-.sector {
-  text-align: left;
-  border: 1px solid var(--line);
-  background: transparent;
+.stand-map {
+  width: min(1280px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 92px 0 36px;
+}
+.stand-map-copy { margin-bottom: 18px; }
+.stand-map-copy h1 { max-width: 14ch; font-size: clamp(40px, 5vw, 68px); }
+.stand-map-copy .lede { max-width: 640px; margin-bottom: 0; }
+.stand-stage {
+  position: relative;
+  width: 100%;
+  background: #05070a;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.stand-stage img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.sector-layer {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(var(--sector-cols), minmax(0, 1fr));
+  gap: 4px;
+}
+.sector-zone {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid rgba(244, 239, 230, 0.55);
+  background: rgba(9, 11, 14, 0.42);
   color: var(--cream);
-  padding: 14px 14px 12px;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1;
+  cursor: pointer;
 }
-.sector .tag { color: var(--gold); letter-spacing: 0.14em; text-transform: uppercase; font-size: 11px; }
-.sector strong { display: block; margin-top: 10px; font-family: var(--serif); font-size: 34px; font-weight: 500; line-height: 0.9; }
-.sector em { display: block; margin-top: 6px; color: var(--muted); font-style: normal; font-size: 12px; }
-.sector:hover { border-color: var(--gold); }
+.sector-zone span {
+  font-family: var(--serif);
+  font-size: clamp(13px, 1.5vw, 22px);
+  font-weight: 500;
+}
+.sector-zone em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--gold-2);
+}
+.sector-zone:hover,
+.sector-zone:focus-visible {
+  border-color: var(--gold-2);
+  background: rgba(198, 163, 106, 0.42);
+  outline: none;
+}
+.sector-zone.full { opacity: 0.55; }
+
+/* Football : bande de sièges de la tribune, entre le parvis et la pelouse. */
+.sport-football.zone-nord .sector-layer,
+.sport-football.zone-est .sector-layer,
+.sport-football.zone-ouest .sector-layer { left: 3%; top: 17%; width: 94%; height: 58%; }
+.sport-football.zone-sud .sector-layer { left: 3%; top: 23%; width: 94%; height: 54%; }
+
+/* Basket : gradins de la tribune choisie, hors parquet et hors paniers. */
+.sport-basket.zone-nord .sector-layer { left: 2%; top: 18%; width: 96%; height: 16%; }
+.sport-basket.zone-sud .sector-layer { left: 2%; top: 12%; width: 96%; height: 16%; }
+.sport-basket.zone-est .sector-layer { left: 2%; top: 78%; width: 96%; height: 20%; }
+.sport-basket.zone-ouest .sector-layer { left: 1%; top: 32%; width: 36%; height: 56%; }
+
+/* Tennis : tribune haute au nord, sièges proches sur les autres vues. */
+.sport-tennis.zone-nord .sector-layer { left: 2%; top: 1%; width: 96%; height: 22%; }
+.sport-tennis.zone-sud .sector-layer { left: 2%; top: 70%; width: 96%; height: 28%; }
+.sport-tennis.zone-est .sector-layer { left: 1%; top: 78%; width: 98%; height: 20%; }
+.sport-tennis.zone-ouest .sector-layer { left: 1%; top: 66%; width: 42%; height: 30%; }
+
+/* UFC : sièges de la tribune, cage et octogone laissés visibles. */
+.sport-ufc.zone-nord .sector-layer { left: 3%; top: 42%; width: 94%; height: 54%; }
+.sport-ufc.zone-sud .sector-layer { left: 3%; top: 52%; width: 94%; height: 42%; }
+.sport-ufc.zone-est .sector-layer { left: 3%; top: 8%; width: 94%; height: 24%; }
+.sport-ufc.zone-ouest .sector-layer { left: 1%; top: 12%; width: 44%; height: 62%; }
+
+.sector-layer.count-26 .sector-zone em,
+.sector-layer.count-32 .sector-zone em,
+.sector-layer.count-50 .sector-zone em,
+.sector-layer.count-58 .sector-zone em { display: none; }
+
+@media (max-width: 800px) {
+  .stand-map { width: calc(100% - 24px); padding: 84px 0 28px; }
+  .sport-football .sector-layer { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+  .sector-zone span { font-size: 12px; }
+  .sector-layer.count-6 .sector-zone em,
+  .sector-layer.count-8 .sector-zone em { display: none; }
+}
 /* Barre d'occupation : vendu en or, reste pris en clair. */
 .meter { display: flex; height: 4px; background: rgba(244, 239, 230, 0.1); }
 .meter i { display: block; height: 100%; }
