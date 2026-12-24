@@ -159,12 +159,7 @@ function topbar(crumb) {
 function renderAuth() {
   return `
     <section class="screen intro auth-screen">
-      <div class="park preview">
-        <div class="world">
-          <img class="is-on" src="assets/stadium.jpg" alt="Stade" draggable="false" />
-        </div>
-        <p class="venue-name in">Administration</p>
-      </div>
+      <p class="venue-name in">Administration</p>
       <div class="sheet">
         <p class="eyebrow">Gradin Admin</p>
         <h1>Connexion</h1>

@@ -1020,8 +1020,32 @@ h1 {
   padding: 10px 16px;
 }
 .admin .console-card { margin-top: 18px; }
+.auth-screen {
+  background-color: #0e1013;
+  background-image: url("assets/login-bg.svg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
 .auth-screen .sheet {
-  background: rgba(14, 16, 19, 0.82);
+  width: min(560px, 100%);
+  background: linear-gradient(90deg, rgba(14, 16, 19, 0.96) 0 58%, rgba(14, 16, 19, 0.42) 78%, rgba(14, 16, 19, 0) 100%);
+}
+.auth-screen .venue-name {
+  opacity: 1;
+  color: rgba(244, 239, 230, 0.46);
+}
+.auth-screen .auth-form input {
+  background: rgba(14, 16, 19, 0.72);
+}
+@media (max-width: 800px) {
+  .auth-screen {
+    background-position: 72% center;
+  }
+  .auth-screen .sheet {
+    width: 100%;
+    background: rgba(14, 16, 19, 0.88);
+  }
 }
 @media (max-width: 980px) {
   .admin-sport-grid { grid-template-columns: 1fr 1fr; }

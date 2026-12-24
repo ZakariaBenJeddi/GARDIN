@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" fill="none">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#171a1f"/>
+      <stop offset="0.55" stop-color="#101216"/>
+      <stop offset="1" stop-color="#0a0b0d"/>
+    </linearGradient>
+    <radialGradient id="light" cx="78%" cy="42%" r="48%">
+      <stop offset="0" stop-color="#f4efe6" stop-opacity="0.10"/>
+      <stop offset="0.42" stop-color="#c6a36a" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#c6a36a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="left" cx="18%" cy="48%" r="46%">
+      <stop offset="0" stop-color="#0e1013" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#0e1013" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M80 0H0V80" stroke="#f4efe6" stroke-opacity="0.045"/>
+    </pattern>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c6a36a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#c6a36a" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#base)"/>
+  <rect width="1600" height="1000" fill="url(#grid)"/>
+  <rect width="1600" height="1000" fill="url(#light)"/>
+  <rect width="1600" height="1000" fill="url(#left)"/>
+
+  <!-- Plan architectural du stade, côté droit, sans photo. -->
+  <g transform="translate(1080 500)" stroke="#f4efe6" fill="none">
+    <ellipse cx="0" cy="0" rx="390" ry="276" stroke-opacity="0.16" stroke-width="1.25"/>
+    <ellipse cx="0" cy="0" rx="354" ry="242" stroke="#c6a36a" stroke-opacity="0.42" stroke-width="1.5"/>
+    <ellipse cx="0" cy="0" rx="314" ry="206" stroke-opacity="0.18" stroke-width="1"/>
+    <ellipse cx="0" cy="0" rx="272" ry="168" stroke-opacity="0.22" stroke-width="1"/>
+    <rect x="-214" y="-126" width="428" height="252" stroke="#c6a36a" stroke-opacity="0.38" stroke-width="1.25"/>
+    <line x1="0" y1="-126" x2="0" y2="126" stroke-opacity="0.28" stroke-width="1"/>
+    <circle cx="0" cy="0" r="42" stroke-opacity="0.32" stroke-width="1"/>
+    <rect x="-214" y="-46" width="54" height="92" stroke-opacity="0.28" stroke-width="1"/>
+    <rect x="160" y="-46" width="54" height="92" stroke-opacity="0.28" stroke-width="1"/>
+    <path d="M-168 -292 C -92 -318, 92 -318, 168 -292" stroke="#c6a36a" stroke-opacity="0.28" stroke-width="1"/>
+    <path d="M-168 292 C -92 318, 92 318, 168 292" stroke="#c6a36a" stroke-opacity="0.28" stroke-width="1"/>
+  </g>
+
+  <rect width="1600" height="2" fill="url(#edge)"/>
+</svg>

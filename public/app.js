@@ -479,12 +479,7 @@ function renderAuth() {
   const login = state.authMode === "login";
   return `
     <section class="screen intro auth-screen">
-      <div class="park preview">
-        <div class="world">
-          <img class="is-on" src="assets/stadium.jpg" alt="Stade" draggable="false" />
-        </div>
-        <p class="venue-name in">Espace client</p>
-      </div>
+      <p class="venue-name in">Espace client</p>
       <div class="sheet">
         <p class="eyebrow">Gradin</p>
         <h1>${login ? "Connexion" : "Créer un compte"}</h1>
