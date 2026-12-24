@@ -40,6 +40,8 @@ const state = {
   notice: "",
   draftId: "",
   boardFocus: "all",
+  boardDays: 30,
+  dashboard: null,
   ledger: null,
   prices: {
     football: { ...DEFAULT_PRICE },
@@ -144,9 +146,11 @@ async function loadPrices() {
 
 function topbar(crumb) {
   return `
-    <header class="topbar">
-      <button class="back" data-act="home" type="button">← Accueil admin</button>
-      <span>${esc(crumb)}</span>
+    <header class="top admin-top">
+      <button class="back" data-act="home" type="button" aria-label="Accueil admin">←</button>
+      <span class="brand">GRADIN</span>
+      <span class="crumb">${esc(crumb)}</span>
+      <span class="spacer"></span>
       <span class="user-chip">${esc(state.user?.name || "Admin")}</span>
     </header>
   `;
@@ -273,81 +277,297 @@ function renderAdmin() {
   `;
 }
 
-function inventory(booked, standId, match) {
-  const sectors = sectorTotal(standId, match);
-  const capacity = sectors * SEATS_PER_SECTOR;
-  let taken = 0;
-  booked.forEach((key) => {
-    if (key.startsWith(`${standId}:`)) taken++;
-  });
-  return { capacity, free: capacity - taken, taken };
-}
+let salesChart = null;
+let sportChart = null;
 
-function boardFigures() {
-  const scope = state.boardFocus !== "all" && matchById(state.boardFocus)
-    ? matches.filter((m) => m.id === state.boardFocus)
-    : matches;
-  const ids = new Set(scope.map((m) => m.id));
-  const rows = (state.ledger || []).filter((row) => ids.has(row.matchId));
-  let revenue = 0;
-  let sold = 0;
-  rows.forEach((row) => {
-    sold += 1;
-    revenue += ticketPrice(row);
-  });
-  let capacity = 0;
-  scope.forEach((match) => {
-    STANDS.forEach((stand) => {
-      capacity += sectorTotal(stand.id, match) * SEATS_PER_SECTOR;
-    });
-  });
-  return { revenue, sold, free: Math.max(0, capacity - sold), capacity, rows, scope };
+function money(value) {
+  return `${dh(Math.round(Number(value) || 0))} <small>DH</small>`;
 }
 
 function renderBoard() {
-  const figures = boardFigures();
+  const dash = state.dashboard;
+  const stats = dash?.stats;
+  const days = state.boardDays;
+  const periods = [
+    [7, "7 jours"],
+    [14, "14 jours"],
+    [30, "30 jours"],
+    [90, "90 jours"],
+  ];
+  if (!stats) {
+    return `
+      <section class="screen board console">
+        ${topbar("Console d'administration")}
+        <div class="board-wrap">
+          <p class="lede">Chargement des indicateurs…</p>
+          ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
+        </div>
+      </section>
+    `;
+  }
+
+  const sales = dash.salesBreakdown || { total: 0, vip: 0, standard: 0, vip_share: 0, stands: {} };
+  const top = dash.topEvents || [];
+  const orders = dash.recentOrders || [];
+  const users = dash.recentUsers || [];
+  const timelineOrders = (dash.salesTimeline?.orders || []).reduce((sum, n) => sum + n, 0);
+
   return `
-    <section class="screen board">
-      ${topbar("Tableau de bord")}
-      <div class="board-wrap">
-        <div class="board-head">
+    <section class="screen board console">
+      ${topbar("Console d'administration")}
+      <div class="board-wrap console-wrap">
+        <div class="console-head">
           <div>
-            <p class="eyebrow">Ventes</p>
-            <h1>Tableau de bord</h1>
-            <p class="lede">Chiffre d’affaires et places vendues, même ambiance visuelle que le site client.</p>
+            <p class="eyebrow">Supervision plateforme & analytics</p>
+            <h1>Console d'Administration</h1>
+            <p class="lede">Gouvernance générale, suivi du chiffre d’affaires et occupation des tribunes.</p>
           </div>
-          <button class="ghost" data-act="board-refresh">Actualiser</button>
+          <div class="period-switch">
+            <span>Période</span>
+            ${periods.map(([value, label]) => `
+              <button class="ghost ${days === value ? "on" : ""}" data-act="board-days" data-days="${value}" type="button">${label}</button>
+            `).join("")}
+            <button class="ghost" data-act="board-refresh" type="button">Actualiser</button>
+          </div>
         </div>
         ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
-        <div class="board-stats">
-          <article><em>CA</em><strong>${dh(figures.revenue)} <small>DH</small></strong></article>
-          <article><em>Vendues</em><strong>${dh(figures.sold)}</strong></article>
-          <article><em>Restantes</em><strong>${dh(figures.free)}</strong></article>
-          <article><em>Capacité</em><strong>${dh(figures.capacity)}</strong></article>
+
+        <div class="kpi-grid">
+          <article class="kpi-card lead">
+            <em>Chiffre d’affaires global</em>
+            <strong>${money(stats.financial.total_revenue)}</strong>
+            <div class="kpi-foot">
+              <span>Ce mois : <b>${dh(Math.round(stats.financial.revenue_this_month))} DH</b></span>
+              <span>Panier : <b>${dh(Math.round(stats.financial.average_order_value))} DH</b></span>
+            </div>
+          </article>
+          <article class="kpi-card">
+            <em>Comptes</em>
+            <strong>${dh(stats.users.total)}</strong>
+            <div class="kpi-foot">
+              <span>Clients : <b>${stats.users.customers}</b></span>
+              <span>Admins : <b>${stats.users.admins}</b></span>
+            </div>
+          </article>
+          <article class="kpi-card">
+            <em>Matchs</em>
+            <strong>${dh(stats.events.total)}</strong>
+            <div class="kpi-foot">
+              <span>Football : <b>${stats.events.football}</b></span>
+              <span>Autres sports : <b>${stats.events.basket + stats.events.tennis + stats.events.ufc}</b></span>
+            </div>
+          </article>
+          <article class="kpi-card">
+            <em>Billetterie</em>
+            <strong>${dh(stats.tickets.total_issued)} <small>émis</small></strong>
+            <div class="kpi-foot">
+              <span>VIP : <b>${stats.reservations.vip}</b></span>
+              <span>Occupation : <b>${stats.tickets.fill_rate}%</b></span>
+            </div>
+          </article>
         </div>
-        <div class="board-filters">
-          <button class="ghost ${state.boardFocus === "all" ? "on" : ""}" data-act="board-focus" data-id="all">Tous</button>
-          ${matches.map((match) => `
-            <button class="ghost ${state.boardFocus === match.id ? "on" : ""}" data-act="board-focus" data-id="${esc(match.id)}">${esc(match.home)} — ${esc(match.away)}</button>
-          `).join("")}
+
+        <div class="console-grid charts">
+          <article class="console-card wide">
+            <header>
+              <div>
+                <h2>Évolution des recettes & commandes</h2>
+                <p>Tendance quotidienne sur les ${days} derniers jours</p>
+              </div>
+              <span class="chip-count">${timelineOrders} billet(s)</span>
+            </header>
+            <div class="chart-box"><canvas id="salesTimelineChart"></canvas></div>
+          </article>
+          <article class="console-card">
+            <header>
+              <div>
+                <h2>Ventes par sport</h2>
+                <p>Chiffre d’affaires par type d’événement</p>
+              </div>
+            </header>
+            <div class="chart-box doughnut"><canvas id="sportBreakdownChart"></canvas></div>
+          </article>
         </div>
-        <div class="admin-list">
-          ${figures.rows.length === 0 ? `<p class="lede">Aucune vente pour ce filtre.</p>` : figures.rows.map((row) => {
-            const match = matchById(row.matchId);
-            return `
-              <article class="admin-row">
-                <div>
-                  <span class="tag">${esc(row.code)}</span>
-                  <strong>${esc(match ? `${match.home} — ${match.away}` : row.matchId)}</strong>
-                  <em>${esc(row.standId)} · ${esc(row.sector)}/${esc(row.block)} · R${esc(row.row)} S${esc(row.col)} · ${ticketPrice(row)} DH</em>
+
+        <div class="console-grid lists">
+          <article class="console-card wide">
+            <header>
+              <div>
+                <h2>Top matchs</h2>
+                <p>Classés par recettes puis fréquentation</p>
+              </div>
+              <button class="text-link" data-act="home" type="button">Gérer les matchs</button>
+            </header>
+            <table class="console-table">
+              <thead>
+                <tr><th>Match</th><th>Sport</th><th>Places</th><th>Recette</th></tr>
+              </thead>
+              <tbody>
+                ${top.length === 0 ? `<tr><td colspan="4">Aucun match avec des ventes pour le moment.</td></tr>` : top.map((evt) => `
+                  <tr>
+                    <td>
+                      <strong>${esc(evt.title)}</strong>
+                      <small>${esc(evt.tag)} — ${esc(evt.place)}</small>
+                    </td>
+                    <td>${esc(evt.sport)}</td>
+                    <td>${evt.tickets_sold_count}</td>
+                    <td>${dh(Math.round(evt.total_revenue))} DH</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </article>
+          <article class="console-card">
+            <header>
+              <div>
+                <h2>Répartition des ventes</h2>
+                <p>Loge VIP et tribunes, sans paiement bancaire réel</p>
+              </div>
+            </header>
+            <div class="share-bar">
+              <div class="share-head"><span>Part VIP</span><b>${sales.vip_share}%</b></div>
+              <div class="share-track"><i style="width:${Math.min(100, sales.vip_share)}%"></i></div>
+            </div>
+            <div class="mini-kpis">
+              <div><em>Standard</em><b>${sales.standard}</b></div>
+              <div><em>VIP</em><b>${sales.vip}</b></div>
+              <div><em>Total</em><b>${sales.total}</b></div>
+            </div>
+            <ul class="stand-list">
+              <li>Nord <b>${sales.stands?.nord ?? 0}</b></li>
+              <li>Honneur <b>${sales.stands?.est ?? 0}</b></li>
+              <li>Sud <b>${sales.stands?.sud ?? 0}</b></li>
+              <li>Ouest <b>${sales.stands?.ouest ?? 0}</b></li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="console-grid lists">
+          <article class="console-card wide">
+            <header>
+              <div>
+                <h2>Derniers billets</h2>
+                <p>Commandes les plus récentes</p>
+              </div>
+            </header>
+            <table class="console-table">
+              <thead>
+                <tr><th>Code</th><th>Client</th><th>Match</th><th>Montant</th><th>Statut</th></tr>
+              </thead>
+              <tbody>
+                ${orders.length === 0 ? `<tr><td colspan="5">Aucune commande enregistrée.</td></tr>` : orders.map((order) => `
+                  <tr>
+                    <td>${esc(order.code)}</td>
+                    <td>${esc(order.client)}</td>
+                    <td>${esc(order.event)}</td>
+                    <td>${dh(order.amount)} DH</td>
+                    <td><span class="status-pill">${order.vip ? "VIP" : "Confirmé"}</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </article>
+          <article class="console-card">
+            <header>
+              <div>
+                <h2>Dernières inscriptions</h2>
+                <p>Comptes clients récents</p>
+              </div>
+            </header>
+            <div class="user-feed">
+              ${users.length === 0 ? `<p class="lede">Aucun client inscrit.</p>` : users.map((user) => `
+                <div class="user-row">
+                  <span class="avatar">${esc((user.name || "?").slice(0, 1).toUpperCase())}</span>
+                  <div>
+                    <strong>${esc(user.name)}</strong>
+                    <small>${esc(user.email)}</small>
+                  </div>
+                  <em>${esc(user.role)}</em>
                 </div>
-              </article>
-            `;
-          }).join("")}
+              `).join("")}
+            </div>
+          </article>
         </div>
       </div>
     </section>
   `;
+}
+
+function destroyCharts() {
+  if (salesChart) { salesChart.destroy(); salesChart = null; }
+  if (sportChart) { sportChart.destroy(); sportChart = null; }
+}
+
+function drawDashboardCharts() {
+  destroyCharts();
+  if (state.screen !== "board" || !state.dashboard || typeof Chart === "undefined") return;
+  const timeline = state.dashboard.salesTimeline || { labels: [], revenue: [], orders: [] };
+  const sports = state.dashboard.categoryBreakdown || { labels: [], revenue: [] };
+  const timelineCanvas = document.getElementById("salesTimelineChart");
+  const sportCanvas = document.getElementById("sportBreakdownChart");
+  if (timelineCanvas) {
+    const ctx = timelineCanvas.getContext("2d");
+    const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+    gradient.addColorStop(0, "rgba(198, 163, 106, 0.38)");
+    gradient.addColorStop(1, "rgba(198, 163, 106, 0)");
+    salesChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: timeline.labels,
+        datasets: [
+          {
+            label: "Recettes (DH)",
+            data: timeline.revenue,
+            borderColor: "#c6a36a",
+            backgroundColor: gradient,
+            borderWidth: 2.4,
+            fill: true,
+            tension: 0.35,
+            yAxisID: "y",
+          },
+          {
+            label: "Billets",
+            data: timeline.orders,
+            borderColor: "#e8d3a4",
+            borderDash: [4, 4],
+            borderWidth: 2,
+            tension: 0.2,
+            yAxisID: "y1",
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: "rgba(244,239,230,0.7)" } } },
+        scales: {
+          x: { ticks: { color: "rgba(244,239,230,0.45)" }, grid: { color: "rgba(244,239,230,0.08)" } },
+          y: { ticks: { color: "rgba(244,239,230,0.7)" }, grid: { color: "rgba(244,239,230,0.08)" } },
+          y1: { position: "right", ticks: { color: "#e8d3a4", stepSize: 1 }, grid: { drawOnChartArea: false } },
+        },
+      },
+    });
+  }
+  if (sportCanvas) {
+    sportChart = new Chart(sportCanvas.getContext("2d"), {
+      type: "doughnut",
+      data: {
+        labels: sports.labels,
+        datasets: [{
+          data: sports.revenue.some((v) => v > 0) ? sports.revenue : [1, 1, 1, 1],
+          backgroundColor: ["#c6a36a", "#6e3832", "#5e7068", "#efe6d6"],
+          borderColor: "#090908",
+          borderWidth: 2,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%",
+        plugins: { legend: { position: "bottom", labels: { color: "rgba(244,239,230,0.7)" } } },
+      },
+    });
+  }
 }
 
 function render() {
@@ -358,6 +578,8 @@ function render() {
     board: renderBoard,
   }[state.screen];
   app.innerHTML = view();
+  if (state.screen === "board") drawDashboardCharts();
+  else destroyCharts();
 }
 
 async function login() {
@@ -450,10 +672,10 @@ async function openBoard() {
   state.notice = "";
   render();
   try {
-    state.ledger = await api("/api/reservations");
+    state.dashboard = await api(`/api/admin/dashboard?days=${state.boardDays}`);
   } catch (error) {
     state.notice = error.message;
-    state.ledger = [];
+    state.dashboard = null;
   }
   render();
 }
@@ -478,9 +700,9 @@ app.addEventListener("click", (event) => {
   }
   if (act === "board") return openBoard();
   if (act === "board-refresh") return openBoard();
-  if (act === "board-focus") {
-    state.boardFocus = target.dataset.id;
-    return render();
+  if (act === "board-days") {
+    state.boardDays = Number(target.dataset.days) || 30;
+    return openBoard();
   }
   if (act === "new-match") {
     state.draftId = "";
