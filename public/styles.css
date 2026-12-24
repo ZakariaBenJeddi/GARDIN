@@ -10,10 +10,12 @@
   --gold: #c6a36a;
   --gold-2: #e8d3a4;
   --card: #f7f1e8;
-  --bg: #090908;
-  --line: rgba(244, 239, 230, 0.16);
+  --bg: #0e1013;
+  --line: rgba(244, 239, 230, 0.14);
   --serif: "Cormorant Garamond", Georgia, serif;
   --sans: "Outfit", system-ui, sans-serif;
+  /* Fond pro dessiné : graphite, lumière haute, grille fine. */
+  --app-bg: url("assets/app-bg.svg");
 }
 
 /* La page remplit l'écran. Les boutons et champs héritent de la police. */
@@ -22,11 +24,12 @@ html, body { margin: 0; height: 100%; }
 body {
   font-family: var(--sans);
   color: var(--cream);
-  background:
-    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
-    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
-    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
-    var(--bg);
+  background-color: var(--bg);
+  background-image: var(--app-bg);
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   min-height: 100%;
 }
 button, input { font-family: inherit; }
@@ -38,11 +41,12 @@ button { cursor: pointer; }
   min-height: 100vh;
   position: relative;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
-    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
-    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
-    var(--bg);
+  background-color: var(--bg);
+  background-image: var(--app-bg);
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 
 /* Bandeau haut : retour, marque GRADIN, fil d'Ariane. */
@@ -317,7 +321,7 @@ button { cursor: pointer; }
   align-content: center;
   justify-items: start;
   padding: 88px 7vw 56px;
-  background: linear-gradient(90deg, #090908 0 30%, rgba(9, 9, 8, 0.92) 38%, rgba(9, 9, 8, 0) 50%);
+  background: linear-gradient(90deg, #0e1013 0 30%, rgba(14, 16, 19, 0.92) 38%, rgba(14, 16, 19, 0) 50%);
   pointer-events: none;
 }
 .sheet > * { pointer-events: auto; }
@@ -394,15 +398,22 @@ h1 {
 .match-card .from small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; letter-spacing: 0.16em; }
 
 /* Plan des sièges : quatre blocs, rangs, places prises ou choisies. */
-.seats-screen { background: var(--bg); color: var(--cream); min-height: 100vh; }
+.seats-screen {
+  color: var(--cream);
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image: var(--app-bg);
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
 .bowl-view {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 108px 24px 120px;
-  background:
-    radial-gradient(ellipse at 50% 100%, rgba(198, 163, 106, 0.12), transparent 42%),
-    var(--bg);
+  background: transparent;
 }
 .mosaic-wrap { width: min(980px, 100%); }
 .toward {
@@ -684,9 +695,12 @@ h1 {
   display: grid;
   place-items: center;
   padding: 56px 16px;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(198, 163, 106, 0.16), transparent 46%),
-    var(--bg);
+  background-color: var(--bg);
+  background-image: var(--app-bg);
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 .done-card { text-align: center; width: min(740px, 100%); }
 .done-card h1 { font-size: clamp(52px, 6vw, 80px); }
@@ -698,7 +712,7 @@ h1 {
 /* Écrans étroits : le panneau passe au-dessus de la photo. */
 @media (max-width: 800px) {
   .intro .park { left: 0; right: 0; opacity: 0.55; }
-  .sheet { background: rgba(9, 9, 8, 0.92); padding: 72px 20px 36px; }
+  .sheet { background: rgba(14, 16, 19, 0.94); padding: 72px 20px 36px; }
   h1 { font-size: 52px; }
   .fly-caption strong { font-size: 42px; }
   .ticket { grid-template-columns: 1fr; }
@@ -730,11 +744,12 @@ h1 {
 /* Gestion : formulaire des prix, formulaire des matchs, liste. */
 .admin {
   overflow: auto;
-  background:
-    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
-    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
-    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
-    var(--bg);
+  background-color: var(--bg);
+  background-image: var(--app-bg);
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 .admin-wrap { width: min(860px, calc(100% - 48px)); margin: 0 auto; padding: 108px 0 48px; }
 .admin h1 { font-size: clamp(46px, 5vw, 68px); }
@@ -783,11 +798,12 @@ h1 {
 /* Tableau de bord : indicateurs, barres, ventes, détail par match. */
 .board {
   overflow: auto;
-  background:
-    radial-gradient(ellipse at 14% -8%, rgba(198, 163, 106, 0.28), transparent 46%),
-    radial-gradient(ellipse at 90% 6%, rgba(232, 211, 164, 0.14), transparent 38%),
-    radial-gradient(ellipse at 50% 112%, rgba(110, 56, 50, 0.28), transparent 44%),
-    var(--bg);
+  background-color: var(--bg);
+  background-image: var(--app-bg);
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 .board-wrap { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 108px 0 72px; }
 .board h1 { max-width: 12ch; }
@@ -862,7 +878,15 @@ h1 {
 .blocks-left { letter-spacing: 0.04em; color: var(--gold) !important; }
 
 /* Grille des secteurs d'une tribune. */
-.sectors-screen { overflow: auto; background: var(--bg); }
+.sectors-screen {
+  overflow: auto;
+  background-color: var(--bg);
+  background-image: var(--app-bg);
+  background-size: cover;
+  background-position: center top;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
 .sector-wrap { width: min(980px, calc(100% - 48px)); margin: 0 auto; padding: 108px 0 72px; }
 .sector-wrap h1 { max-width: 12ch; }
 .sector-wrap .lede { max-width: 560px; }
@@ -997,7 +1021,7 @@ h1 {
 }
 .admin .console-card { margin-top: 18px; }
 .auth-screen .sheet {
-  background: rgba(9, 9, 8, 0.78);
+  background: rgba(14, 16, 19, 0.82);
 }
 @media (max-width: 980px) {
   .admin-sport-grid { grid-template-columns: 1fr 1fr; }
