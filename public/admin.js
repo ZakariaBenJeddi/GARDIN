@@ -40,6 +40,8 @@ const state = {
   notice: "",
   draftId: "",
   boardFocus: "all",
+  boardDays: 30,
+  dashboard: null,
   ledger: null,
   prices: {
     football: { ...DEFAULT_PRICE },
@@ -144,9 +146,11 @@ async function loadPrices() {
 
 function topbar(crumb) {
   return `
-    <header class="topbar">
-      <button class="back" data-act="home" type="button">← Accueil admin</button>
-      <span>${esc(crumb)}</span>
+    <header class="top admin-top">
+      <button class="back" data-act="home" type="button" aria-label="Accueil admin">←</button>
+      <span class="brand">GRADIN</span>
+      <span class="crumb">${esc(crumb)}</span>
+      <span class="spacer"></span>
       <span class="user-chip">${esc(state.user?.name || "Admin")}</span>
     </header>
   `;
@@ -155,12 +159,7 @@ function topbar(crumb) {
 function renderAuth() {
   return `
     <section class="screen intro auth-screen">
-      <div class="park preview">
-        <div class="world">
-          <img class="is-on" src="assets/stadium.jpg" alt="Stade" draggable="false" />
-        </div>
-        <p class="venue-name in">Administration</p>
-      </div>
+      <p class="venue-name in">Administration</p>
       <div class="sheet">
         <p class="eyebrow">Gradin Admin</p>
         <h1>Connexion</h1>
@@ -181,27 +180,30 @@ function renderAuth() {
 
 function renderHome() {
   return `
-    <section class="screen admin">
-      <div class="admin-wrap">
-        <div class="sheet-links user-bar">
-          <span class="user-chip">${esc(state.user?.name || "Admin")}</span>
-          <button class="text-link" data-act="logout">Déconnexion</button>
-          <a class="text-link" href="/">Voir le site client</a>
+    <section class="screen admin console-home">
+      ${topbar("Pilotage")}
+      <div class="admin-wrap console-wrap">
+        <div class="console-head">
+          <div>
+            <p class="eyebrow">Espace administrateur</p>
+            <h1>Pilotage GRADIN</h1>
+            <p class="lede">Choisissez un sport pour gérer les matchs et les tarifs, ou ouvrez la console analytics.</p>
+          </div>
+          <div class="period-switch">
+            <button class="ghost" data-act="logout" type="button">Déconnexion</button>
+            <a class="ghost" href="/">Site client</a>
+            <button class="solid" data-act="board" type="button">Console analytics</button>
+          </div>
         </div>
-        <p class="eyebrow">Espace administrateur</p>
-        <h1>Pilotage GRADIN</h1>
-        <p class="lede">Choisissez un sport, puis gérez les matchs et les tarifs, ou ouvrez le tableau de bord des ventes.</p>
         ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
-        <div class="sports admin-sports">
+        <div class="admin-sport-grid">
           ${SPORTS.map((sport) => `
-            <button class="sport-card open" data-act="sport" data-id="${sport.id}">
+            <button class="admin-sport-card" data-act="sport" data-id="${sport.id}" type="button">
               <span class="mark">${esc(sport.name.slice(0, 1))}</span>
-              <span><strong>${esc(sport.name)}</strong><br><em>Matchs & prix</em></span>
+              <strong>${esc(sport.name)}</strong>
+              <em>Matchs & prix</em>
             </button>
           `).join("")}
-        </div>
-        <div class="done-actions" style="justify-content:flex-start;margin-top:28px;">
-          <button class="solid" data-act="board">Tableau de bord</button>
         </div>
       </div>
     </section>
@@ -222,15 +224,19 @@ function renderAdmin() {
   return `
     <section class="screen admin">
       ${topbar(meta.crumb)}
-      <div class="admin-wrap">
-        <p class="eyebrow">Base de données</p>
-        <div class="sheet-links">
-          <button class="text-link" data-act="board">Tableau de bord</button>
-          <button class="text-link" data-act="home">Changer de sport</button>
+      <div class="admin-wrap console-wrap">
+        <div class="console-head">
+          <div>
+            <p class="eyebrow">Base de données</p>
+            <h1>${editing ? "Modifier le match" : "Nouveau match"}</h1>
+          </div>
+          <div class="period-switch">
+            <button class="ghost" data-act="board" type="button">Console analytics</button>
+            <button class="ghost" data-act="home" type="button">Changer de sport</button>
+          </div>
         </div>
-        <h1>${editing ? "Modifier le match" : "Nouveau match"}</h1>
         ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
-        <form class="match-form price-form" onsubmit="return false">
+        <form class="match-form price-form console-card" onsubmit="return false">
           <p class="eyebrow">Prix des billets · ${esc(meta.crumb)}</p>
           <div class="price-grid">
             ${[...STANDS.map((stand) => ({ id: stand.id, name: stand.name })), { id: "vip", name: "Loge VIP" }].map((row) => `
@@ -241,7 +247,7 @@ function renderAdmin() {
           </div>
           <button class="solid" data-act="save-prices" type="button">Enregistrer les prix</button>
         </form>
-        <form class="match-form" onsubmit="return false">
+        <form class="match-form console-card" onsubmit="return false">
           <input id="m-id" type="hidden" value="${esc(draft.id)}" />
           <label>Compétition<input id="m-tag" value="${esc(draft.tag)}" /></label>
           <label>Équipe domicile<input id="m-home" value="${esc(draft.home)}" placeholder="Nom de l'équipe" /></label>
@@ -253,7 +259,7 @@ function renderAdmin() {
             ${editing ? `<button class="ghost" data-act="new-match" type="button">Annuler</button>` : ""}
           </div>
         </form>
-        <div class="admin-list">
+        <div class="admin-list console-card">
           ${visibleMatches().map((match) => `
             <article class="admin-row">
               <div>
@@ -273,81 +279,297 @@ function renderAdmin() {
   `;
 }
 
-function inventory(booked, standId, match) {
-  const sectors = sectorTotal(standId, match);
-  const capacity = sectors * SEATS_PER_SECTOR;
-  let taken = 0;
-  booked.forEach((key) => {
-    if (key.startsWith(`${standId}:`)) taken++;
-  });
-  return { capacity, free: capacity - taken, taken };
-}
+let salesChart = null;
+let sportChart = null;
 
-function boardFigures() {
-  const scope = state.boardFocus !== "all" && matchById(state.boardFocus)
-    ? matches.filter((m) => m.id === state.boardFocus)
-    : matches;
-  const ids = new Set(scope.map((m) => m.id));
-  const rows = (state.ledger || []).filter((row) => ids.has(row.matchId));
-  let revenue = 0;
-  let sold = 0;
-  rows.forEach((row) => {
-    sold += 1;
-    revenue += ticketPrice(row);
-  });
-  let capacity = 0;
-  scope.forEach((match) => {
-    STANDS.forEach((stand) => {
-      capacity += sectorTotal(stand.id, match) * SEATS_PER_SECTOR;
-    });
-  });
-  return { revenue, sold, free: Math.max(0, capacity - sold), capacity, rows, scope };
+function money(value) {
+  return `${dh(Math.round(Number(value) || 0))} <small>DH</small>`;
 }
 
 function renderBoard() {
-  const figures = boardFigures();
+  const dash = state.dashboard;
+  const stats = dash?.stats;
+  const days = state.boardDays;
+  const periods = [
+    [7, "7 jours"],
+    [14, "14 jours"],
+    [30, "30 jours"],
+    [90, "90 jours"],
+  ];
+  if (!stats) {
+    return `
+      <section class="screen board console">
+        ${topbar("Console d'administration")}
+        <div class="board-wrap">
+          <p class="lede">Chargement des indicateurs…</p>
+          ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
+        </div>
+      </section>
+    `;
+  }
+
+  const sales = dash.salesBreakdown || { total: 0, vip: 0, standard: 0, vip_share: 0, stands: {} };
+  const top = dash.topEvents || [];
+  const orders = dash.recentOrders || [];
+  const users = dash.recentUsers || [];
+  const timelineOrders = (dash.salesTimeline?.orders || []).reduce((sum, n) => sum + n, 0);
+
   return `
-    <section class="screen board">
-      ${topbar("Tableau de bord")}
-      <div class="board-wrap">
-        <div class="board-head">
+    <section class="screen board console">
+      ${topbar("Console d'administration")}
+      <div class="board-wrap console-wrap">
+        <div class="console-head">
           <div>
-            <p class="eyebrow">Ventes</p>
-            <h1>Tableau de bord</h1>
-            <p class="lede">Chiffre d’affaires et places vendues, même ambiance visuelle que le site client.</p>
+            <p class="eyebrow">Supervision plateforme & analytics</p>
+            <h1>Console d'Administration</h1>
+            <p class="lede">Gouvernance générale, suivi du chiffre d’affaires et occupation des tribunes.</p>
           </div>
-          <button class="ghost" data-act="board-refresh">Actualiser</button>
+          <div class="period-switch">
+            <span>Période</span>
+            ${periods.map(([value, label]) => `
+              <button class="ghost ${days === value ? "on" : ""}" data-act="board-days" data-days="${value}" type="button">${label}</button>
+            `).join("")}
+            <button class="ghost" data-act="board-refresh" type="button">Actualiser</button>
+          </div>
         </div>
         ${state.notice ? `<p class="notice">${esc(state.notice)}</p>` : ""}
-        <div class="board-stats">
-          <article><em>CA</em><strong>${dh(figures.revenue)} <small>DH</small></strong></article>
-          <article><em>Vendues</em><strong>${dh(figures.sold)}</strong></article>
-          <article><em>Restantes</em><strong>${dh(figures.free)}</strong></article>
-          <article><em>Capacité</em><strong>${dh(figures.capacity)}</strong></article>
+
+        <div class="kpi-grid">
+          <article class="kpi-card lead">
+            <em>Chiffre d’affaires global</em>
+            <strong>${money(stats.financial.total_revenue)}</strong>
+            <div class="kpi-foot">
+              <span>Ce mois : <b>${dh(Math.round(stats.financial.revenue_this_month))} DH</b></span>
+              <span>Panier : <b>${dh(Math.round(stats.financial.average_order_value))} DH</b></span>
+            </div>
+          </article>
+          <article class="kpi-card">
+            <em>Comptes</em>
+            <strong>${dh(stats.users.total)}</strong>
+            <div class="kpi-foot">
+              <span>Clients : <b>${stats.users.customers}</b></span>
+              <span>Admins : <b>${stats.users.admins}</b></span>
+            </div>
+          </article>
+          <article class="kpi-card">
+            <em>Matchs</em>
+            <strong>${dh(stats.events.total)}</strong>
+            <div class="kpi-foot">
+              <span>Football : <b>${stats.events.football}</b></span>
+              <span>Autres sports : <b>${stats.events.basket + stats.events.tennis + stats.events.ufc}</b></span>
+            </div>
+          </article>
+          <article class="kpi-card">
+            <em>Billetterie</em>
+            <strong>${dh(stats.tickets.total_issued)} <small>émis</small></strong>
+            <div class="kpi-foot">
+              <span>VIP : <b>${stats.reservations.vip}</b></span>
+              <span>Occupation : <b>${stats.tickets.fill_rate}%</b></span>
+            </div>
+          </article>
         </div>
-        <div class="board-filters">
-          <button class="ghost ${state.boardFocus === "all" ? "on" : ""}" data-act="board-focus" data-id="all">Tous</button>
-          ${matches.map((match) => `
-            <button class="ghost ${state.boardFocus === match.id ? "on" : ""}" data-act="board-focus" data-id="${esc(match.id)}">${esc(match.home)} — ${esc(match.away)}</button>
-          `).join("")}
+
+        <div class="console-grid charts">
+          <article class="console-card wide">
+            <header>
+              <div>
+                <h2>Évolution des recettes & commandes</h2>
+                <p>Tendance quotidienne sur les ${days} derniers jours</p>
+              </div>
+              <span class="chip-count">${timelineOrders} billet(s)</span>
+            </header>
+            <div class="chart-box"><canvas id="salesTimelineChart"></canvas></div>
+          </article>
+          <article class="console-card">
+            <header>
+              <div>
+                <h2>Ventes par sport</h2>
+                <p>Chiffre d’affaires par type d’événement</p>
+              </div>
+            </header>
+            <div class="chart-box doughnut"><canvas id="sportBreakdownChart"></canvas></div>
+          </article>
         </div>
-        <div class="admin-list">
-          ${figures.rows.length === 0 ? `<p class="lede">Aucune vente pour ce filtre.</p>` : figures.rows.map((row) => {
-            const match = matchById(row.matchId);
-            return `
-              <article class="admin-row">
-                <div>
-                  <span class="tag">${esc(row.code)}</span>
-                  <strong>${esc(match ? `${match.home} — ${match.away}` : row.matchId)}</strong>
-                  <em>${esc(row.standId)} · ${esc(row.sector)}/${esc(row.block)} · R${esc(row.row)} S${esc(row.col)} · ${ticketPrice(row)} DH</em>
+
+        <div class="console-grid lists">
+          <article class="console-card wide">
+            <header>
+              <div>
+                <h2>Top matchs</h2>
+                <p>Classés par recettes puis fréquentation</p>
+              </div>
+              <button class="text-link" data-act="home" type="button">Gérer les matchs</button>
+            </header>
+            <table class="console-table">
+              <thead>
+                <tr><th>Match</th><th>Sport</th><th>Places</th><th>Recette</th></tr>
+              </thead>
+              <tbody>
+                ${top.length === 0 ? `<tr><td colspan="4">Aucun match avec des ventes pour le moment.</td></tr>` : top.map((evt) => `
+                  <tr>
+                    <td>
+                      <strong>${esc(evt.title)}</strong>
+                      <small>${esc(evt.tag)} — ${esc(evt.place)}</small>
+                    </td>
+                    <td>${esc(evt.sport)}</td>
+                    <td>${evt.tickets_sold_count}</td>
+                    <td>${dh(Math.round(evt.total_revenue))} DH</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </article>
+          <article class="console-card">
+            <header>
+              <div>
+                <h2>Répartition des ventes</h2>
+                <p>Loge VIP et tribunes, sans paiement bancaire réel</p>
+              </div>
+            </header>
+            <div class="share-bar">
+              <div class="share-head"><span>Part VIP</span><b>${sales.vip_share}%</b></div>
+              <div class="share-track"><i style="width:${Math.min(100, sales.vip_share)}%"></i></div>
+            </div>
+            <div class="mini-kpis">
+              <div><em>Standard</em><b>${sales.standard}</b></div>
+              <div><em>VIP</em><b>${sales.vip}</b></div>
+              <div><em>Total</em><b>${sales.total}</b></div>
+            </div>
+            <ul class="stand-list">
+              <li>Nord <b>${sales.stands?.nord ?? 0}</b></li>
+              <li>Honneur <b>${sales.stands?.est ?? 0}</b></li>
+              <li>Sud <b>${sales.stands?.sud ?? 0}</b></li>
+              <li>Ouest <b>${sales.stands?.ouest ?? 0}</b></li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="console-grid lists">
+          <article class="console-card wide">
+            <header>
+              <div>
+                <h2>Derniers billets</h2>
+                <p>Commandes les plus récentes</p>
+              </div>
+            </header>
+            <table class="console-table">
+              <thead>
+                <tr><th>Code</th><th>Client</th><th>Match</th><th>Montant</th><th>Statut</th></tr>
+              </thead>
+              <tbody>
+                ${orders.length === 0 ? `<tr><td colspan="5">Aucune commande enregistrée.</td></tr>` : orders.map((order) => `
+                  <tr>
+                    <td>${esc(order.code)}</td>
+                    <td>${esc(order.client)}</td>
+                    <td>${esc(order.event)}</td>
+                    <td>${dh(order.amount)} DH</td>
+                    <td><span class="status-pill">${order.vip ? "VIP" : "Confirmé"}</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </article>
+          <article class="console-card">
+            <header>
+              <div>
+                <h2>Dernières inscriptions</h2>
+                <p>Comptes clients récents</p>
+              </div>
+            </header>
+            <div class="user-feed">
+              ${users.length === 0 ? `<p class="lede">Aucun client inscrit.</p>` : users.map((user) => `
+                <div class="user-row">
+                  <span class="avatar">${esc((user.name || "?").slice(0, 1).toUpperCase())}</span>
+                  <div>
+                    <strong>${esc(user.name)}</strong>
+                    <small>${esc(user.email)}</small>
+                  </div>
+                  <em>${esc(user.role)}</em>
                 </div>
-              </article>
-            `;
-          }).join("")}
+              `).join("")}
+            </div>
+          </article>
         </div>
       </div>
     </section>
   `;
+}
+
+function destroyCharts() {
+  if (salesChart) { salesChart.destroy(); salesChart = null; }
+  if (sportChart) { sportChart.destroy(); sportChart = null; }
+}
+
+function drawDashboardCharts() {
+  destroyCharts();
+  if (state.screen !== "board" || !state.dashboard || typeof Chart === "undefined") return;
+  const timeline = state.dashboard.salesTimeline || { labels: [], revenue: [], orders: [] };
+  const sports = state.dashboard.categoryBreakdown || { labels: [], revenue: [] };
+  const timelineCanvas = document.getElementById("salesTimelineChart");
+  const sportCanvas = document.getElementById("sportBreakdownChart");
+  if (timelineCanvas) {
+    const ctx = timelineCanvas.getContext("2d");
+    const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+    gradient.addColorStop(0, "rgba(198, 163, 106, 0.38)");
+    gradient.addColorStop(1, "rgba(198, 163, 106, 0)");
+    salesChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: timeline.labels,
+        datasets: [
+          {
+            label: "Recettes (DH)",
+            data: timeline.revenue,
+            borderColor: "#c6a36a",
+            backgroundColor: gradient,
+            borderWidth: 2.4,
+            fill: true,
+            tension: 0.35,
+            yAxisID: "y",
+          },
+          {
+            label: "Billets",
+            data: timeline.orders,
+            borderColor: "#e8d3a4",
+            borderDash: [4, 4],
+            borderWidth: 2,
+            tension: 0.2,
+            yAxisID: "y1",
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: "rgba(244,239,230,0.7)" } } },
+        scales: {
+          x: { ticks: { color: "rgba(244,239,230,0.45)" }, grid: { color: "rgba(244,239,230,0.08)" } },
+          y: { ticks: { color: "rgba(244,239,230,0.7)" }, grid: { color: "rgba(244,239,230,0.08)" } },
+          y1: { position: "right", ticks: { color: "#e8d3a4", stepSize: 1 }, grid: { drawOnChartArea: false } },
+        },
+      },
+    });
+  }
+  if (sportCanvas) {
+    sportChart = new Chart(sportCanvas.getContext("2d"), {
+      type: "doughnut",
+      data: {
+        labels: sports.labels,
+        datasets: [{
+          data: sports.revenue.some((v) => v > 0) ? sports.revenue : [1, 1, 1, 1],
+          backgroundColor: ["#c6a36a", "#6e3832", "#5e7068", "#efe6d6"],
+          borderColor: "#090908",
+          borderWidth: 2,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%",
+        plugins: { legend: { position: "bottom", labels: { color: "rgba(244,239,230,0.7)" } } },
+      },
+    });
+  }
 }
 
 function render() {
@@ -358,6 +580,8 @@ function render() {
     board: renderBoard,
   }[state.screen];
   app.innerHTML = view();
+  if (state.screen === "board") drawDashboardCharts();
+  else destroyCharts();
 }
 
 async function login() {
@@ -367,9 +591,8 @@ async function login() {
     const data = await api("/api/admin/login", { method: "POST", body: JSON.stringify({ email, password }) });
     setSession(data.token, data.user);
     state.notice = "";
-    state.screen = "home";
     await Promise.all([loadMatches(), loadPrices()]);
-    render();
+    await openBoard();
   } catch (error) {
     state.notice = error.message;
     render();
@@ -450,10 +673,10 @@ async function openBoard() {
   state.notice = "";
   render();
   try {
-    state.ledger = await api("/api/reservations");
+    state.dashboard = await api(`/api/admin/dashboard?days=${state.boardDays}`);
   } catch (error) {
     state.notice = error.message;
-    state.ledger = [];
+    state.dashboard = null;
   }
   render();
 }
@@ -478,9 +701,9 @@ app.addEventListener("click", (event) => {
   }
   if (act === "board") return openBoard();
   if (act === "board-refresh") return openBoard();
-  if (act === "board-focus") {
-    state.boardFocus = target.dataset.id;
-    return render();
+  if (act === "board-days") {
+    state.boardDays = Number(target.dataset.days) || 30;
+    return openBoard();
   }
   if (act === "new-match") {
     state.draftId = "";
@@ -506,9 +729,8 @@ async function boot() {
   try {
     const data = await api("/api/admin/me");
     state.user = data.user;
-    state.screen = "home";
     await Promise.all([loadMatches(), loadPrices()]);
-    render();
+    await openBoard();
   } catch (error) {
     setSession("", null);
     state.screen = "auth";

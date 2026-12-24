@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminAuthController;
+use App\Http\Controllers\Api\AdminDashboardController;
 use App\Http\Controllers\Api\ClientAuthController;
 use App\Http\Controllers\Api\MatchController;
 use App\Http\Controllers\Api\PriceController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Api\ReservationController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Middleware\AuthenticateAdmin;
 use App\Http\Middleware\AuthenticateClient;
+use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -35,6 +37,12 @@ Route::middleware(AuthenticateClient::class)->group(function () {
     Route::get('/my/reservations', [ReservationController::class, 'mine']);
     Route::post('/matches/{match}/reservations', [ReservationController::class, 'store']);
     Route::get('/tickets/{id}/pdf', [TicketController::class, 'pdf']);
+});
+
+/* Console analytics : réservée au rôle admin. */
+Route::middleware(RoleMiddleware::class.':admin')->group(function () {
+    Route::get('/admin/dashboard', [AdminDashboardController::class, 'index']);
+    Route::get('/admin/dashboard/timeline', [AdminDashboardController::class, 'timeline']);
 });
 
 /* Espace admin connecté. */
